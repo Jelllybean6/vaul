@@ -1,6 +1,8 @@
-![Vaul: Three stacked drawer panels with visible drag handles](docs/drawer.svg)
+[![Open the interactive Vaul playground](docs/drawer.svg)](https://jelllybean6.github.io/vaul/)
 
 # Vaul
+
+[**Open the live playground ↗**](https://jelllybean6.github.io/vaul/) · [Compare the two implementations](docs/comparison.md)
 
 An unstyled drawer for React. Open it from any edge, drag it between snap points, or nest a second drawer inside the first.
 
