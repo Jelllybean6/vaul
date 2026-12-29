@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 336" width="1120" height="336" role="img" aria-labelledby="title desc">
+  <title id="title">Vaul · React drawer</title>
+  <desc id="desc">Three overlapping drawer panels with a central handle rise above a violet contour field.</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2=".5">
+      <stop stop-color="#111116"/><stop offset="1" stop-color="#27253d"/>
+    </linearGradient>
+    <linearGradient id="paper" x2=".3" y2="1">
+      <stop stop-color="#faf9ff"/><stop offset="1" stop-color="#ddd9f5"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="1120" height="336" rx="24"/></clipPath>
+    <path id="wave" d="M340 400C530 325 430 35 705 95S984 146 1160 -64"/>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1120" height="336" fill="url(#night)"/>
+    <g fill="none" stroke="#aaa2ed" stroke-opacity=".32">
+      <use href="#wave" transform="translate(0 -75)"/>
+      <use href="#wave" transform="translate(5 -65)"/>
+      <use href="#wave" transform="translate(10 -55)"/>
+      <use href="#wave" transform="translate(15 -45)"/>
+      <use href="#wave" transform="translate(20 -35)"/>
+      <use href="#wave" transform="translate(25 -25)"/>
+      <use href="#wave" transform="translate(30 -15)"/>
+      <use href="#wave" transform="translate(35 -5)"/>
+      <use href="#wave" transform="translate(40 5)"/>
+      <use href="#wave" transform="translate(45 15)"/>
+      <use href="#wave" transform="translate(50 25)"/>
+      <use href="#wave" transform="translate(55 35)"/>
+      <use href="#wave" transform="translate(60 45)"/>
+      <use href="#wave" transform="translate(65 55)"/>
+      <use href="#wave" transform="translate(70 65)"/>
+      <use href="#wave" transform="translate(75 75)"/>
+      <use href="#wave" transform="translate(80 85)"/>
+      <use href="#wave" transform="translate(85 95)"/>
+      <use href="#wave" transform="translate(90 105)"/>
+      <use href="#wave" transform="translate(95 115)"/>
+      <use href="#wave" transform="translate(100 125)"/>
+      <use href="#wave" transform="translate(105 135)"/>
+      <use href="#wave" transform="translate(110 145)"/>
+    </g>
+    <g font-family="DejaVu Sans, sans-serif">
+      <text x="68" y="174" font-size="116" font-weight="700" letter-spacing="-8" fill="#fafaff">Vaul</text>
+      <text x="76" y="230" font-size="25" fill="#c9c6df">A drawer for React</text>
+    </g>
+    <rect x="646" y="67" width="322" height="320" rx="32" fill="#7265ca"/>
+    <rect x="776" y="85" width="62" height="6" rx="3" fill="#bdb3ff"/>
+    <rect x="603" y="127" width="408" height="280" rx="34" fill="#ada4fc"/>
+    <rect x="776" y="145" width="62" height="6" rx="3" fill="#e1deff"/>
+    <rect x="559" y="187" width="496" height="240" rx="38" fill="url(#paper)"/>
+    <rect x="776" y="206" width="62" height="6" rx="3" fill="#9c98ac"/>
+    <circle cx="633" cy="277" r="24" fill="#c7bfff"/>
+    <path d="M625 280l8-8 8 8" stroke="#544a99" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="680" y="262" width="130" height="10" rx="5" fill="#48455e"/>
+    <rect x="680" y="284" width="226" height="8" rx="4" fill="#c4c0d6"/>
+  </g>
+</svg>
