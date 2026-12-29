@@ -2,7 +2,9 @@ const { test, expect } = require('@playwright/test');
 const fs = require('node:fs/promises');
 async function controls(page) {
   const button = page.locator('.mobile-toggle');
+  await expect(button).toBeAttached();
   if (await button.isVisible()) await button.click();
+  await expect(page.getByRole('switch', { name: 'Live readout' })).toBeVisible();
 }
 async function launch(page) {
   await page.getByRole('button', { name: 'Open drawer' }).click();
