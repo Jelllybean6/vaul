@@ -1,0 +1,370 @@
+import React, { useState, useEffect } from 'react';
+import { createRoot } from 'react-dom/client';
+import { Drawer as D } from '../../src/index';
+import { createTrace, Probe, Monitor, Readout, download } from './diagnostics';
+import './lab.css';
+
+const paths = {
+  standard: 'M3 5h18v14H3z M3 11h18 M10 14h4',
+  snap: 'M4 17h16v4H4z M4 12h16 M4 7h16 M4 2h16',
+  scroll: 'M4 5h10M4 10h10M4 15h10M4 20h10 M19 4v16m-2-2 2 2 2-2M17 6l2-2 2 2',
+  keyboard: 'M2 5h20v14H2z M6 9h.1 M10 9h.1 M14 9h.1 M18 9h.1 M6 12h.1 M10 12h.1 M14 12h.1 M18 12h.1 M8 15h8',
+  reset: 'M4 10a8 8 0 1 1 1 7M4 4v6h6',
+  download: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+  moon: 'M20 15A9 9 0 0 1 9 3 9 9 0 1 0 20 15Z',
+  sun: 'M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0M12 1v2M12 21v2M1 12h2M21 12h2M4 4l1 1M19 19l1 1M4 20l1-1M19 5l1-1',
+  arrow: 'M12 20V4m-6 6 6-6 6 6',
+  external: 'M5 19 19 5M6 5h13v13',
+  close: 'M6 6l12 12M6 18 18 6',
+  controls: 'M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+};
+function Icon({ name }) {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={paths[name]} />
+    </svg>
+  );
+}
+const scenarios = {
+  standard: ['Standard', 'Standard drawer', 'Compare a slow pull with a quick downward flick.'],
+  snap: ['Snap points', 'Snap points', 'Drag between three stops or tap the handle to cycle.'],
+  scroll: ['Scrolling', 'Scrollable content', 'Scroll to the top, then pull down to dismiss.'],
+  keyboard: ['Keyboard', 'Keyboard & focus', 'Focus the field and check whether it stays visible.'],
+};
+const stops = [0.43, 0.68, 0.93];
+const defaults = {
+  threshold: 25,
+  opacity: 40,
+  handleOnly: false,
+  dismissible: true,
+  fade: 2,
+  reposition: true,
+  timeout: 100,
+  duration: 500,
+  readout: false,
+};
+const repo = 'https://github.com/Jelllybean6/vaul';
+const fromURL = () => (Object.hasOwn(scenarios, location.hash.slice(1)) ? location.hash.slice(1) : 'standard');
+
+function Artwork() {
+  return (
+    <svg className="art" viewBox="0 0 340 218" aria-hidden="true">
+      <defs>
+        <linearGradient id="front" x2=".15" y2="1">
+          <stop stopColor="#fff" />
+          <stop offset="1" stopColor="#dee7fc" />
+        </linearGradient>
+        <linearGradient id="blue" x2="0" y2="1">
+          <stop stopColor="#709bff" />
+          <stop offset="1" stopColor="#285de0" />
+        </linearGradient>
+        <filter id="shadow" x="-35%" y="-100%" width="170%" height="350%">
+          <feGaussianBlur stdDeviation="9" />
+        </filter>
+        <path id="tile" d="M17 8Q17 0 32 0H205Q220 0 220 8V100Q220 108 205 108H32Q17 108 17 100Z" />
+      </defs>
+      <g transform="translate(170 167) scale(1 .47) rotate(30) skewX(-30) translate(-118 -54)">
+        <use href="#tile" fill="#1c356c" opacity=".2" filter="url(#shadow)" />
+      </g>
+      {[0, 1, 2].map((i) => (
+        <g
+          key={i}
+          transform={'translate(170 ' + (145 - i * 35) + ') scale(1 .47) rotate(30) skewX(-30) translate(-118 -54)'}
+        >
+          <use href="#tile" y="6" fill={i === 1 ? '#234fbb' : '#b6c3dd'} stroke={i === 1 ? '#234fbb' : '#94a7ca'} />
+          <use
+            href="#tile"
+            fill={i === 1 ? 'url(#blue)' : 'url(#front)'}
+            stroke={i === 1 ? '#396cec' : '#9cb2d4'}
+            strokeWidth="1.5"
+          />
+          {i === 2 && (
+            <>
+              <path d="M101 13h35" stroke="#90a1bc" strokeWidth="5" strokeLinecap="round" />
+              <path d="M40 46h87M40 62h151M40 77h126" stroke="#c6d3eb" strokeWidth="6" strokeLinecap="round" />
+            </>
+          )}
+        </g>
+      ))}
+    </svg>
+  );
+}
+function Range({ name, value, min, max, step = 5, unit = '%', change }) {
+  return (
+    <label className="range">
+      <span>
+        {name}
+        <output>
+          {value}
+          {unit}
+        </output>
+      </span>
+      <input
+        type="range"
+        aria-label={name}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => change(+e.target.value)}
+        style={{ '--fill': ((value - min) / (max - min)) * 100 + '%' }}
+      />
+    </label>
+  );
+}
+function Controls({ mode, c, set }) {
+  const bind = (key) => (v) => set((prev) => ({ ...prev, [key]: v }));
+  function toggle(key, label) {
+    return (
+      <button className="option" role="switch" aria-checked={c[key]} onClick={() => bind(key)(!c[key])}>
+        {label}
+        <span />
+      </button>
+    );
+  }
+  return (
+    <aside className="controls">
+      <div className="row">
+        <h2>
+          <Icon name="controls" />
+          Controls
+        </h2>
+        <button className="reset" onClick={() => set(defaults)}>
+          <Icon name="reset" />
+          Reset
+        </button>
+      </div>
+      {mode === 'snap' ? (
+        <label className="select">
+          Dim from
+          <select value={c.fade} onChange={(e) => bind('fade')(+e.target.value)}>
+            {stops.map((p, i) => (
+              <option key={p} value={i}>
+                {Math.round(p * 100)}%
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <Range name="Close threshold" min={10} max={90} value={c.threshold} change={bind('threshold')} />
+      )}
+      <Range name="Overlay opacity" min={0} max={90} value={c.opacity} change={bind('opacity')} />
+      {mode === 'scroll' ? (
+        <Range name="Scroll guard" min={0} max={500} step={25} unit=" ms" value={c.timeout} change={bind('timeout')} />
+      ) : (
+        mode !== 'snap' && (
+          <Range
+            name="CSS duration"
+            min={200}
+            max={500}
+            step={25}
+            unit=" ms"
+            value={c.duration}
+            change={bind('duration')}
+          />
+        )
+      )}
+      <div className="switches">
+        {toggle('dismissible', 'Dismissible')}
+        {toggle('handleOnly', 'Handle only')}
+        {mode === 'keyboard' && toggle('reposition', 'Reposition inputs')}
+        {toggle('readout', 'Live readout')}
+      </div>
+      <small className="help">
+        {mode === 'snap'
+          ? 'The overlay starts at the selected stop.'
+          : mode === 'scroll'
+          ? 'Scroll guard delays dragging after scrolling.'
+          : 'Duration affects entry and exit CSS only. Internal timers stay at 500 ms.'}
+      </small>
+    </aside>
+  );
+}
+function Workspace({ mode }) {
+  const [c, set] = useState(defaults);
+  const [trace] = useState(createTrace);
+  const [open, show] = useState(false);
+  const [point, move] = useState(stops[0]);
+  const [expanded, expand] = useState(false);
+  const [label, title, description] = scenarios[mode];
+  const snap = mode === 'snap';
+  const style = { '--ms': c.duration + 'ms' };
+  function change(next) {
+    if (next) {
+      trace.begin(c);
+      move(stops[0]);
+    }
+    show(next);
+  }
+  return (
+    <main>
+      <div className="title">
+        <div>
+          <h1>{title}</h1>
+          <p>{description}</p>
+        </div>
+        <button className="export" title="Export report" onClick={() => download(trace, mode, c)}>
+          <Icon name="download" />
+          Export report
+        </button>
+      </div>
+      <div className="grid">
+        <div className="preview">
+          <div className="caption">
+            <i /> Live preview
+          </div>
+          <Artwork />
+          <D.Root
+            open={open}
+            onOpenChange={change}
+            closeThreshold={c.threshold / 100}
+            handleOnly={c.handleOnly}
+            dismissible={c.dismissible}
+            repositionInputs={c.reposition}
+            scrollLockTimeout={c.timeout}
+            {...(snap
+              ? { snapPoints: stops, fadeFromIndex: c.fade, activeSnapPoint: point, setActiveSnapPoint: move }
+              : {})}
+          >
+            <Probe trace={trace} />
+            <D.Trigger className="primary">
+              Open drawer <Icon name="arrow" />
+            </D.Trigger>
+            <D.Portal>
+              <D.Overlay className="shade" style={{ ...style, backgroundColor: 'rgb(0 0 0 / ' + c.opacity + '%)' }} />
+              <D.Content
+                className={'sheet ' + mode}
+                style={style}
+                onAnimationEnd={(e) => {
+                  if (e.target === e.currentTarget) trace.log('CSS animation ended');
+                }}
+              >
+                <div className="grip">
+                  <D.Handle />
+                </div>
+                <div className="sheet-body">
+                  <div className="row">
+                    <D.Title>{title}</D.Title>
+                    <button aria-label="Close drawer" onClick={() => show(false)}>
+                      <Icon name="close" />
+                    </button>
+                  </div>
+                  <D.Description>{description}</D.Description>
+                  {snap && (
+                    <div className="stops">
+                      {stops.map((s) => (
+                        <button key={s} aria-pressed={point === s} onClick={() => move(s)}>
+                          {Math.round(s * 100)}%
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {mode === 'keyboard' && (
+                    <label className="note">
+                      Test note
+                      <input data-lab-input="" placeholder="Type a few words" autoComplete="off" />
+                      <small>Text is never included in the report.</small>
+                    </label>
+                  )}
+                  {mode === 'standard' && (
+                    <p>
+                      {c.handleOnly ? 'Drag using the handle only. ' : ''}
+                      {c.dismissible
+                        ? 'Slow pulls close at ' +
+                          c.threshold +
+                          '% of the drawer height. A fast flick can close it sooner.'
+                        : 'Outside taps and swipes are disabled. Use the close button.'}
+                    </p>
+                  )}
+                  {mode === 'scroll' && (
+                    <ol>
+                      {Array.from({ length: 30 }, (_, i) => (
+                        <li key={i}>List item {i + 1}</li>
+                      ))}
+                    </ol>
+                  )}
+                  <button className="done" onClick={() => show(false)}>
+                    Done
+                  </button>
+                </div>
+              </D.Content>
+            </D.Portal>
+          </D.Root>
+        </div>
+        <button className="mobile-toggle" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+          <Icon name="controls" /> Controls <span>{expanded ? '−' : '+'}</span>
+        </button>
+        <div className={'controlwrap ' + (expanded ? 'expanded' : '')}>
+          <Controls mode={mode} c={c} set={set} />
+        </div>
+      </div>
+      {open && c.readout && <Readout trace={trace} />}
+      <Monitor trace={trace} />
+      <footer>
+        <span>
+          Vaul 1.x · {label} · {__REV__}
+        </span>
+        <a href="./notices.txt">Licenses</a>
+      </footer>
+    </main>
+  );
+}
+function App() {
+  const [mode, select] = useState(fromURL);
+  const [dark, theme] = useState(false);
+  useEffect(() => {
+    const update = () => select(fromURL());
+    window.addEventListener('hashchange', update);
+    return () => window.removeEventListener('hashchange', update);
+  }, []);
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark);
+  }, [dark]);
+  return (
+    <>
+      <header>
+        <div className="bar">
+          <a className="brand" href="#standard">
+            <span className="mark">
+              <b />
+              <b />
+              <b />
+            </span>{' '}
+            Vaul <span className="slash">/</span> Lab
+          </a>
+          <div className="actions">
+            <a href={repo} target="_blank" rel="noreferrer">
+              GitHub <Icon name="external" />
+            </a>
+            <button aria-label={dark ? 'Light mode' : 'Dark mode'} onClick={() => theme(!dark)}>
+              <Icon name={dark ? 'sun' : 'moon'} />
+            </button>
+          </div>
+        </div>
+      </header>
+      <div className="layout">
+        <nav aria-label="Scenarios">
+          <strong>Scenarios</strong>
+          {Object.entries(scenarios).map(([id, [label]]) => (
+            <a key={id} href={'#' + id} aria-current={mode === id ? 'page' : undefined}>
+              <Icon name={id} />
+              {label}
+            </a>
+          ))}
+        </nav>
+        <Workspace key={mode} mode={mode} />
+      </div>
+    </>
+  );
+}
+createRoot(document.getElementById('root')).render(<App />);
