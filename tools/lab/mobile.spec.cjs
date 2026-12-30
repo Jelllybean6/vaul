@@ -1,6 +1,127 @@
 const { test, expect } = require('@playwright/test');
 const { buildSync } = require('esbuild');
 const path = require('node:path');
+const fs = require('node:fs/promises');
+
+test('ten first taps and repeat focus after blur retain native touch and never move the field offscreen', async ({
+  page,
+}) => {
+  test.setTimeout(70000);
+  await ios(page, 'safari');
+  await page.goto('/#keyboard');
+  await page.evaluate(() => {
+    window.historyProbe = { touch: [], focus: [] };
+    document.addEventListener('touchend', (e) => {
+      if (e.target.matches('[data-lab-input]')) historyProbe.touch.push(e.defaultPrevented);
+    });
+    document.addEventListener('focusin', (e) => {
+      if (e.target.matches('[data-lab-input]'))
+        historyProbe.focus.push([e.target.style.transform, e.target.getBoundingClientRect().top]);
+    });
+  });
+  for (let i = 0; i < 10; i++) {
+    await ready(page);
+    const input = page.locator('[data-lab-input]');
+    await input.tap();
+    await expect(input).toBeFocused();
+    await page.keyboard.type('private');
+    await input.blur();
+    await input.tap();
+    await expect(input).toBeFocused();
+    await page.keyboard.type('!');
+    expect((await input.inputValue()).replace('!', '')).toBe('private');
+    expect(await input.inputValue()).toHaveLength(8);
+    if (i === 0) {
+      await page.evaluate(() => window.dispatchEvent(new Event('pageshow')));
+      await page.locator('.inside').getByText('Event log').tap();
+      await expect(page.locator('.inside .events')).toContainText('Input received');
+      await page.getByLabel('Hide diagnostics').tap();
+      await expect(page.locator('.inside .events')).toHaveCount(0);
+      await page.getByLabel('Show diagnostics').tap();
+    }
+    await page.getByLabel('Close drawer').tap();
+    await expect(page.locator('.sheet')).toHaveCount(0);
+  }
+  const probe = await page.evaluate(() => historyProbe);
+  expect(probe.touch).toHaveLength(20);
+  expect(probe.touch.every((prevented) => !prevented)).toBe(true);
+  expect(probe.focus).toHaveLength(20);
+  expect(probe.focus.every(([transform, top]) => !transform && top >= 0)).toBe(true);
+  const downloaded = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export report' }).tap();
+  const json = await fs.readFile(await (await downloaded).path(), 'utf8');
+  expect(json).not.toContain('private');
+  expect(JSON.parse(json).previous).toHaveLength(9);
+});
+
+test('document overlay covers a scrolled page without moving or replacing the header', async ({ page }) => {
+  await ios(page, 'safari');
+  await page.setViewportSize({ width: 402, height: 754 });
+  await page.goto('/');
+  await page.locator('.mobile-toggle').tap();
+  const brand = page.locator('.brand');
+  for (const y of [0, 129]) {
+    await page.evaluate((offset) => scrollTo(0, offset), y);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(y);
+    const start = await brand.boundingBox();
+    await ready(page);
+    await expect(brand).toBeVisible();
+    expect(await brand.boundingBox()).toEqual(start);
+    expect(await page.evaluate(() => document.body.style.position)).not.toEqual('fixed');
+    const shade = page.locator('.shade');
+    await expect(shade).toHaveCSS('position', 'absolute');
+    await expect(shade).toHaveCSS('opacity', '1');
+    const bounds = await shade.boundingBox();
+    expect(bounds.y).toBeLessThanOrEqual(0);
+    expect(bounds.y + bounds.height).toBeGreaterThanOrEqual(754);
+    expect(await page.evaluate(() => document.elementFromPoint(12, 4).classList.contains('shade'))).toBe(true);
+    await page.touchscreen.tap(12, 4);
+    await expect(shade).toHaveCount(0);
+    expect(await brand.boundingBox()).toEqual(start);
+    expect(await page.evaluate(() => scrollY)).toBe(y);
+  }
+});
+
+for (const submit of ['tap', 'enter']) {
+  test('confirm with keyboard visible via ' + submit + ' without scrolling the action into view', async ({ page }) => {
+    await ios(page, 'safari');
+    await page.setViewportSize({ width: 402, height: 754 });
+    await page.goto('/#keyboard');
+    await ready(page);
+    const input = page.locator('[data-lab-input]');
+    const button = page.getByRole('button', { name: 'Done', exact: true });
+    await expect(button).toBeInViewport();
+    await input.tap();
+    await page.keyboard.type('example');
+    await expect(input).toBeFocused();
+    // Real viewport sizes are supplied as signals, not by resizing the layout viewport.
+    for (const height of [600, 384, 275, 185, 384]) {
+      await page.evaluate((h) => {
+        Object.defineProperty(visualViewport, 'height', { value: h, configurable: true });
+        visualViewport.dispatchEvent(new Event('resize'));
+      }, height);
+      const r = await button.boundingBox();
+      expect(r.y).toBeGreaterThanOrEqual(0);
+      expect(r.y + r.height).toBeLessThanOrEqual(height);
+      expect(r.y).toBeCloseTo((await input.boundingBox()).y, 0);
+      expect(
+        await button.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === el;
+        }),
+      ).toBe(true);
+    }
+    await expect(input).toBeFocused();
+    if (submit === 'tap') {
+      const r = await button.boundingBox();
+      await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
+    } else await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.getByText('Event log').click();
+    await expect(page.locator('.events')).toContainText('Note confirmed');
+    await expect(page.locator('.events')).not.toContainText('example');
+  });
+}
 
 // Playwright emulates the UA, but on Linux WebKit still exposes a Linux platform.
 async function ios(page, variant) {

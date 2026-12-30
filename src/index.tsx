@@ -479,9 +479,28 @@ export function Root({
     const view = window.visualViewport;
     if (!isOpen || !repositionInputs || !view) return;
     const restingGap = Math.min(60, Math.max(0, window.innerHeight - view.height));
+    let frame = 0;
+    function revealEditor() {
+      const drawer = drawerRef.current;
+      const field = document.activeElement;
+      if (!view || !session || !drawer || !field || !drawer.contains(field) || !isInput(field)) return;
+      for (let parent = field.parentElement; parent && drawer.contains(parent); parent = parent.parentElement) {
+        if (parent.scrollHeight <= parent.clientHeight || !/(auto|scroll)/.test(getComputedStyle(parent).overflowY)) continue;
+        const box = parent.getBoundingClientRect();
+        const top = Math.max(box.top, view.offsetTop) + 8;
+        const bottom = Math.min(box.bottom, view.offsetTop + view.height) - 8;
+        const rect = field.getBoundingClientRect();
+        if (bottom > top && rect.height <= bottom - top) {
+          if (rect.bottom > bottom) parent.scrollTop += rect.bottom - bottom;
+          else if (rect.top < top) parent.scrollTop += rect.top - top;
+        }
+        break;
+      }
+    }
     let session: { element: HTMLDivElement; height: string; bottom: string; size: number; top: number; fieldEnd: number } | undefined;
 
     function restore() {
+      cancelAnimationFrame(frame);
       keyboardIsOpen.current = false;
       if (!session) return;
       const { element, height, bottom } = session;
@@ -521,14 +540,22 @@ export function Root({
       const target = fixed ? Math.min(available, Math.max(size - inset, fieldEnd + 8)) : available;
       drawer.style.height = target < size ? `${target}px` : session.height;
       drawer.style.bottom = `${inset}px`;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(revealEditor);
     }
 
     view.addEventListener('resize', onVisualViewportChange);
     view.addEventListener('scroll', onVisualViewportChange);
+    document.addEventListener('focusin', onVisualViewportChange);
+    document.addEventListener('visibilitychange', onVisualViewportChange);
+    window.addEventListener('pageshow', onVisualViewportChange);
     onVisualViewportChange();
     return () => {
       view.removeEventListener('resize', onVisualViewportChange);
       view.removeEventListener('scroll', onVisualViewportChange);
+      document.removeEventListener('focusin', onVisualViewportChange);
+      document.removeEventListener('visibilitychange', onVisualViewportChange);
+      window.removeEventListener('pageshow', onVisualViewportChange);
       restore();
     };
   }, [isOpen, repositionInputs, fixed, keyboardSnapOffset]);
