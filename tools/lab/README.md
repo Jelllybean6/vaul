@@ -4,7 +4,7 @@ An isolated test surface for this checkout of Vaul 1.x. Switch scenarios in the 
 
 ## Run locally
 
-Use a Git checkout with Node 20 and pnpm 8.8.0. From the repository root:
+Use a Git checkout with Node 24 and pnpm 10.34.10. From the repository root:
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
@@ -38,11 +38,11 @@ Reset restores scenario controls. Switching scenarios also resets the trace. The
 From this directory, install the matching Playwright browsers and run the isolated tests:
 
 ```sh
-npx playwright install --with-deps chromium webkit
+npx playwright install --with-deps chromium webkit firefox
 npm test
 ```
 
-The two profiles cover desktop Chromium and touch-emulated WebKit. Real iPhone and Android keyboard behavior and browser chrome remain manual checks. The inherited invalid selector in [style.css](../../src/style.css#L177) triggers a build warning; this lab intentionally does not patch it.
+The four profiles cover desktop Chromium and Firefox, touch-emulated WebKit and touch-emulated Chromium. Real iPhone and Android keyboard behavior and browser chrome remain manual checks. Stop any existing server on port 4188 before testing.
 
 ## Maintenance decisions
 

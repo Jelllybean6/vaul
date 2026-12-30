@@ -7,6 +7,8 @@ module.exports = defineConfig({
   projects: [
     { name: 'desktop', use: { browserName: 'chromium', viewport: { width: 1280, height: 840 } } },
     { name: 'touch', use: { ...devices['iPhone 13'], browserName: 'webkit' } },
+    { name: 'android', use: { ...devices['Pixel 7'], browserName: 'chromium' } },
+    { name: 'firefox', use: { browserName: 'firefox', viewport: { width: 1280, height: 840 } } },
   ],
-  webServer: { command: 'node serve.cjs', url: 'http://127.0.0.1:4188', reuseExistingServer: !process.env.CI },
+  webServer: { command: 'node serve.cjs', url: 'http://127.0.0.1:4188', reuseExistingServer: false },
 });

@@ -1,19 +1,23 @@
 import { expect, test } from '@playwright/test';
-import { ANIMATION_DURATION } from './constants';
+import type { Page } from '@playwright/test';
+
+async function clickBackdrop(page: Page) {
+  const overlay = page.locator('[data-vaul-overlay]');
+  await expect(overlay).toHaveCSS('opacity', '1');
+  await overlay.click({ position: { x: 8, y: 8 } });
+}
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/controlled');
 });
 
-test.describe('Initial-snap', () => {
+test.describe('Controlled drawer', () => {
   test('should not close when clicked on overlay and only the open prop is passsed', async ({ page }) => {
     await expect(page.getByTestId('content')).not.toBeVisible();
     await page.getByTestId('trigger').click();
     await expect(page.getByTestId('content')).toBeVisible();
-    // Click on the background
-    await page.mouse.click(0, 0);
-
-    await page.waitForTimeout(ANIMATION_DURATION);
+    await clickBackdrop(page);
+    await expect(page.getByTestId('content')).toHaveAttribute('data-state', 'open');
     await expect(page.getByTestId('content')).toBeVisible();
   });
 
@@ -21,10 +25,7 @@ test.describe('Initial-snap', () => {
     await expect(page.getByTestId('fully-controlled-content')).not.toBeVisible();
     await page.getByTestId('fully-controlled-trigger').click();
     await expect(page.getByTestId('fully-controlled-content')).toBeVisible();
-    // Click on the background
-    await page.mouse.click(0, 0);
-
-    await page.waitForTimeout(ANIMATION_DURATION);
+    await clickBackdrop(page);
     await expect(page.getByTestId('fully-controlled-content')).not.toBeVisible();
   });
 });

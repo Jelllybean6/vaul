@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import clsx from 'clsx';
 import { Drawer } from 'vaul';
-import { DrawerDirection } from 'vaul/src/types';
+type DrawerDirection = NonNullable<React.ComponentProps<typeof Drawer.Root>['direction']>;
 
 const CenteredContent = () => {
   return (

@@ -8,6 +8,6 @@
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
-    "esbuild": "0.25.12"
+    "esbuild": "0.28.2"
   }
 }
