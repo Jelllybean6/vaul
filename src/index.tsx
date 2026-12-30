@@ -473,11 +473,13 @@ export function Root({
   }, []);
 
   // Track one keyboard session, even when the field blurs before the final resize.
-  const keyboardSnapOffset = activeSnapPointIndex != null ? snapPointsOffset?.[activeSnapPointIndex] ?? 0 : 0;
+  const keyboardSnapOffset =
+    direction === 'bottom' && activeSnapPointIndex != null ? snapPointsOffset?.[activeSnapPointIndex] ?? 0 : 0;
   React.useEffect(() => {
     const view = window.visualViewport;
     if (!isOpen || !repositionInputs || !view) return;
-    let session: { element: HTMLDivElement; height: string; bottom: string; size: number; top: number } | undefined;
+    const restingGap = Math.min(60, Math.max(0, window.innerHeight - view.height));
+    let session: { element: HTMLDivElement; height: string; bottom: string; size: number; top: number; fieldEnd: number } | undefined;
 
     function restore() {
       keyboardIsOpen.current = false;
@@ -492,40 +494,41 @@ export function Root({
       const drawer = drawerRef.current;
       if (!drawer || !view || view.height <= 0 || view.scale !== 1) return;
       const gap = Math.max(0, window.innerHeight - view.height);
-      if (gap <= 1) {
+      if (gap <= restingGap + 1) {
         restore();
         return;
       }
       if (!session) {
         const field = document.activeElement;
-        if (gap <= 60 || !field || !drawer.contains(field) || !isInput(field)) return;
+        if (gap - restingGap <= 60 || !field || !drawer.contains(field) || !isInput(field)) return;
         const rect = drawer.getBoundingClientRect();
         session = {
           element: drawer,
           height: drawer.style.height,
           bottom: drawer.style.bottom,
           size: rect.height,
-          top: rect.top,
+          top: rect.top - keyboardSnapOffset,
+          fieldEnd: field.getBoundingClientRect().bottom - rect.top,
         };
       }
       keyboardIsOpen.current = true;
       const inset = Math.max(0, gap - view.offsetTop + keyboardSnapOffset);
-      const { size, top } = session;
-      const topGap = size > window.innerHeight * 0.8 ? Math.max(0, top) : WINDOW_TOP_OFFSET;
-      if (fixed) {
-        drawer.style.height = `${Math.max(0, size - inset)}px`;
-      } else if (size > view.height) {
-        drawer.style.height = `${Math.max(0, view.height - topGap)}px`;
-      } else {
-        drawer.style.height = session.height;
-      }
+      const { size, top, fieldEnd } = session;
+      // The snap transform moves the sheet; it must not consume viewport height
+      // a second time. Keep the top fixed only while the editor can still fit.
+      const topGap = Math.min(WINDOW_TOP_OFFSET, Math.max(0, top), view.height / 4);
+      const available = Math.min(size, view.height - topGap);
+      const target = fixed ? Math.min(available, Math.max(size - inset, fieldEnd + 8)) : available;
+      drawer.style.height = target < size ? `${target}px` : session.height;
       drawer.style.bottom = `${inset}px`;
     }
 
     view.addEventListener('resize', onVisualViewportChange);
+    view.addEventListener('scroll', onVisualViewportChange);
     onVisualViewportChange();
     return () => {
       view.removeEventListener('resize', onVisualViewportChange);
+      view.removeEventListener('scroll', onVisualViewportChange);
       restore();
     };
   }, [isOpen, repositionInputs, fixed, keyboardSnapOffset]);

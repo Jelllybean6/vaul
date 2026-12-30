@@ -1,4 +1,6 @@
 const { test, expect } = require('@playwright/test');
+const { buildSync } = require('esbuild');
+const path = require('node:path');
 
 // Playwright emulates the UA, but on Linux WebKit still exposes a Linux platform.
 async function ios(page, variant) {
@@ -19,6 +21,78 @@ async function ready(page) {
   await page.locator('.sheet').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
 }
 
+// A full-height sheet that combines a low snap, a field and caller-owned styles.
+// Use a separate fixture so the production Lab has no test-only DOM or controls.
+for (const [direction, fixed] of [
+  ['bottom', true],
+  ['bottom', false],
+  ['left', true],
+  ['right', true],
+]) {
+  test('focused field stays visible on first ' + direction + ' stop; fixed=' + fixed, async ({ page }) => {
+    await ios(page, 'safari');
+    const jsx = `
+   import React from 'react';
+   import {createRoot} from 'react-dom/client';
+   import {Drawer as D} from '../../src/index';
+   function Demo(){
+    const [enabled,set]=React.useState(true);
+    window.disableReposition=()=>set(false);
+    return <D.Root direction="${direction}" snapPoints={[${direction === 'bottom' ? 0.25 : 0.5},1]} fixed={${fixed}} repositionInputs={enabled}>
+     <D.Trigger>Open</D.Trigger><D.Portal><D.Overlay/>
+      <D.Content style={{position:'fixed',height:'100%',width:'100%',left:0,bottom:'0px',textAlign:'${direction === 'left' ? 'right' : 'left'}'}}>
+       <D.Title>Test</D.Title><D.Description>Input</D.Description><input style={{width:100,fontSize:16}}/>
+      </D.Content>
+     </D.Portal></D.Root>
+   }
+   createRoot(document.querySelector('main')).render(<Demo/>)
+  `;
+    const files = buildSync({
+      stdin: { contents: jsx, loader: 'jsx', resolveDir: __dirname },
+      bundle: true,
+      write: false,
+      minify: true,
+      outfile: path.join(__dirname, 'fixture.js'),
+    }).outputFiles;
+    await page.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><main></main>');
+    await page.addStyleTag({ content: files.find((f) => f.path.endsWith('.css')).text });
+    await page.addScriptTag({ content: files.find((f) => f.path.endsWith('.js')).text });
+    const signal = async (gap, top = 0, event = 'resize') =>
+      page.evaluate(
+        ({ gap, top, event }) => {
+          Object.defineProperty(visualViewport, 'height', { value: innerHeight - gap, configurable: true });
+          Object.defineProperty(visualViewport, 'offsetTop', { value: top, configurable: true });
+          visualViewport.dispatchEvent(new Event(event));
+        },
+        { gap, top, event },
+      );
+    await signal(24);
+    await page.getByText('Open').click();
+    const panel = page.getByRole('dialog');
+    const input = page.getByRole('textbox');
+    await input.tap();
+    await expect(input).toBeFocused();
+    const full = await page.evaluate(() => innerHeight);
+    for (const top of [0, 45]) {
+      await signal(294, top, top ? 'scroll' : 'resize');
+      await expect
+        .poll(() => panel.evaluate((e) => Math.round(e.getBoundingClientRect().bottom)))
+        .toBe(full - 294 + top);
+      const field = await input.boundingBox(),
+        box = await panel.boundingBox();
+      expect(field.y).toBeGreaterThanOrEqual(Math.max(box.y, top) - 1);
+      expect(field.y + field.height).toBeLessThanOrEqual(full - 294 + top + 1);
+      expect(box.height).toBeGreaterThan(120);
+    }
+    const styles = () => panel.evaluate((el) => [el.style.height, el.style.bottom]);
+    await signal(24);
+    expect(await styles()).toEqual(['100%', '0px']);
+    await signal(294);
+    await page.evaluate(() => window.disableReposition());
+    await expect.poll(styles).toEqual(['100%', '0px']);
+  });
+}
+
 for (const variant of ['standalone', 'embedded', 'safari']) {
   test('stationary background throughout a scrolled ' + variant + ' interaction', async ({ page }) => {
     await ios(page, variant);
@@ -35,6 +109,13 @@ for (const variant of ['standalone', 'embedded', 'safari']) {
     const before = await y();
     await ready(page);
     expect(Math.abs((await y()) - before), 'opening').toBeLessThan(2);
+    if (variant !== 'safari') {
+      await page.evaluate(() => window.scrollTo(0, 120));
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(250);
+    }
+    await page.locator('[data-vaul-handle]').tap();
+    await page.waitForTimeout(220);
+    expect(Math.abs((await y()) - before), 'tap').toBeLessThan(2);
     const handle = await page.locator('[data-vaul-handle]').boundingBox();
     await page.mouse.move(handle.x + 16, handle.y + 2);
     await page.mouse.down();
@@ -46,6 +127,8 @@ for (const variant of ['standalone', 'embedded', 'safari']) {
     await page.getByLabel('Close drawer').tap();
     await expect(page.locator('.sheet')).toHaveCount(0);
     await expect.poll(y).toBeCloseTo(before, 0);
+    await page.evaluate(() => window.scrollTo(0, 30));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(30);
   });
 }
 
@@ -91,9 +174,14 @@ for (const [reposition, fixed] of [
         visualViewport.dispatchEvent(new Event('resize'));
       }, height);
     }
-    const inset = fixed ? 125 : 294;
+    const inset = 294;
     await resize(full - inset);
     expect(await bottom()).toBe(reposition ? full - inset : full);
+    if (reposition) {
+      const field = await input.boundingBox();
+      expect(field.y).toBeGreaterThanOrEqual(0);
+      expect(field.y + field.height).toBeLessThanOrEqual(full - inset + 1);
+    }
     const reduced = await sheet.boundingBox();
     await resize(full - inset);
     expect(await sheet.boundingBox()).toEqual(reduced);

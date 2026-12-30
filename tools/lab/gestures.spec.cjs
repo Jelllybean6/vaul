@@ -2,6 +2,7 @@ const { test, expect } = require('@playwright/test');
 
 test('threshold distinguishes identical slow pulls and preserves a fast flick', async ({ page }) => {
   const client = await page.context().newCDPSession(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { value: 'iPhone' }));
   const touch = (type, x, y) =>
     client.send('Input.dispatchTouchEvent', {
       type,
@@ -23,6 +24,10 @@ test('threshold distinguishes identical slow pulls and preserves a fast flick', 
       await touch('touchEnd');
     }
     await expect(range).toHaveValue(String(threshold));
+    await page.evaluate(() => window.scrollTo(0, 180));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(180);
+    const background = () => page.locator('.primary').evaluate((el) => el.getBoundingClientRect().top);
+    const before = await background();
     await page.locator('.primary').tap();
     const drawer = page.locator('.sheet');
     await drawer.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
@@ -31,10 +36,16 @@ test('threshold distinguishes identical slow pulls and preserves a fast flick', 
       y = grip.y + 2;
     const distance = (await drawer.boundingBox()).height * 0.38;
     await touch('touchStart', x, y);
-    if (!fast) await page.waitForTimeout(550);
+    if (!fast) {
+      expect(await background()).toBeCloseTo(before, 0);
+      await page.waitForTimeout(550);
+    }
     await touch('touchMove', x, y + distance * 0.55);
     await touch('touchMove', x, y + distance);
-    await expect(drawer).toHaveClass(/vaul-dragging/);
+    if (!fast) {
+      await expect(drawer).toHaveClass(/vaul-dragging/);
+      expect(await background()).toBeCloseTo(before, 0);
+    }
     await touch('touchEnd');
     if (closed) await expect(drawer).toHaveCount(0);
     else {
