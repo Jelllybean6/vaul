@@ -1,0 +1,201 @@
+const { test, expect } = require('@playwright/test');
+const { buildSync } = require('esbuild');
+const path = require('node:path');
+
+// Playwright emulates the UA, but on Linux WebKit still exposes a Linux platform.
+async function ios(page, variant) {
+  await page.addInitScript((variant) => {
+    Object.defineProperty(navigator, 'platform', { value: 'iPhone' });
+    if (variant === 'standalone') {
+      const original = window.matchMedia.bind(window);
+      window.matchMedia = (q) => (q === '(display-mode: standalone)' ? { matches: true } : original(q));
+    }
+    if (variant === 'embedded') {
+      Object.defineProperty(navigator, 'userAgent', { value: navigator.userAgent.replace(/ Safari\/.*/, '') });
+    }
+  }, variant);
+}
+
+async function ready(page) {
+  await page.locator('.primary').tap();
+  await page.locator('.sheet').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+}
+
+// A full-height sheet that combines a low snap, a field and caller-owned styles.
+// Use a separate fixture so the production Lab has no test-only DOM or controls.
+for (const [direction, fixed] of [
+  ['bottom', true],
+  ['bottom', false],
+  ['left', true],
+  ['right', true],
+]) {
+  test('focused field stays visible on first ' + direction + ' stop; fixed=' + fixed, async ({ page }) => {
+    await ios(page, 'safari');
+    const jsx = `
+   import React from 'react';
+   import {createRoot} from 'react-dom/client';
+   import {Drawer as D} from '../../src/index';
+   function Demo(){
+    const [enabled,set]=React.useState(true);
+    window.disableReposition=()=>set(false);
+    return <D.Root direction="${direction}" snapPoints={[${direction === 'bottom' ? 0.25 : 0.5},1]} fixed={${fixed}} repositionInputs={enabled}>
+     <D.Trigger>Open</D.Trigger><D.Portal><D.Overlay/>
+      <D.Content style={{position:'fixed',height:'100%',width:'100%',left:0,bottom:'0px',textAlign:'${direction === 'left' ? 'right' : 'left'}'}}>
+       <D.Title>Test</D.Title><D.Description>Input</D.Description><input style={{width:100,fontSize:16}}/>
+      </D.Content>
+     </D.Portal></D.Root>
+   }
+   createRoot(document.querySelector('main')).render(<Demo/>)
+  `;
+    const files = buildSync({
+      stdin: { contents: jsx, loader: 'jsx', resolveDir: __dirname },
+      bundle: true,
+      write: false,
+      minify: true,
+      outfile: path.join(__dirname, 'fixture.js'),
+    }).outputFiles;
+    await page.setContent('<meta name="viewport" content="width=device-width,initial-scale=1"><main></main>');
+    await page.addStyleTag({ content: files.find((f) => f.path.endsWith('.css')).text });
+    await page.addScriptTag({ content: files.find((f) => f.path.endsWith('.js')).text });
+    const signal = async (gap, top = 0, event = 'resize') =>
+      page.evaluate(
+        ({ gap, top, event }) => {
+          Object.defineProperty(visualViewport, 'height', { value: innerHeight - gap, configurable: true });
+          Object.defineProperty(visualViewport, 'offsetTop', { value: top, configurable: true });
+          visualViewport.dispatchEvent(new Event(event));
+        },
+        { gap, top, event },
+      );
+    await signal(24);
+    await page.getByText('Open').click();
+    const panel = page.getByRole('dialog');
+    const input = page.getByRole('textbox');
+    await input.tap();
+    await expect(input).toBeFocused();
+    const full = await page.evaluate(() => innerHeight);
+    for (const top of [0, 45]) {
+      await signal(294, top, top ? 'scroll' : 'resize');
+      await expect
+        .poll(() => panel.evaluate((e) => Math.round(e.getBoundingClientRect().bottom)))
+        .toBe(full - 294 + top);
+      const field = await input.boundingBox(),
+        box = await panel.boundingBox();
+      expect(field.y).toBeGreaterThanOrEqual(Math.max(box.y, top) - 1);
+      expect(field.y + field.height).toBeLessThanOrEqual(full - 294 + top + 1);
+      expect(box.height).toBeGreaterThan(120);
+    }
+    const styles = () => panel.evaluate((el) => [el.style.height, el.style.bottom]);
+    await signal(24);
+    expect(await styles()).toEqual(['100%', '0px']);
+    await signal(294);
+    await page.evaluate(() => window.disableReposition());
+    await expect.poll(styles).toEqual(['100%', '0px']);
+  });
+}
+
+for (const variant of ['standalone', 'embedded', 'safari']) {
+  test('stationary background throughout a scrolled ' + variant + ' interaction', async ({ page }) => {
+    await ios(page, variant);
+    await page.goto('/');
+    await page.locator('.mobile-toggle').tap();
+    const threshold = page.getByRole('slider', { name: 'Close threshold' });
+    await threshold.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const box = await threshold.boundingBox();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(threshold).toHaveValue('50');
+    await page.evaluate(() => window.scrollTo(0, 250));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(250);
+    const y = () => page.locator('.mobile-toggle').evaluate((el) => el.getBoundingClientRect().top);
+    const before = await y();
+    await ready(page);
+    expect(Math.abs((await y()) - before), 'opening').toBeLessThan(2);
+    if (variant !== 'safari') {
+      await page.evaluate(() => window.scrollTo(0, 120));
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(250);
+    }
+    await page.locator('[data-vaul-handle]').tap();
+    await page.waitForTimeout(220);
+    expect(Math.abs((await y()) - before), 'tap').toBeLessThan(2);
+    const handle = await page.locator('[data-vaul-handle]').boundingBox();
+    await page.mouse.move(handle.x + 16, handle.y + 2);
+    await page.mouse.down();
+    expect(Math.abs((await y()) - before), 'press').toBeLessThan(2);
+    // 16 px in <40 ms would intentionally close via the 0.4 px/ms flick rule.
+    // Keep this a slow pull even on fast CI hosts. gestures.spec.cjs tests flicks.
+    await page.waitForTimeout(180);
+    await page.mouse.move(handle.x + 16, handle.y + 18, { steps: 8 });
+    expect(Math.abs((await y()) - before), 'move').toBeLessThan(2);
+    await page.mouse.up();
+    await expect(page.locator('.sheet')).toHaveAttribute('data-state', 'open');
+    expect(Math.abs((await y()) - before), 'release').toBeLessThan(2);
+    await page.getByLabel('Close drawer').tap();
+    await expect(page.locator('.sheet')).toHaveCount(0);
+    await expect.poll(y).toBeCloseTo(before, 0);
+    await page.evaluate(() => window.scrollTo(0, 30));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(30);
+  });
+}
+
+test('handle tap respects non-dismissible mode', async ({ page }) => {
+  await ios(page, 'safari');
+  await page.goto('/');
+  await page.locator('.mobile-toggle').tap();
+  await page.getByRole('switch', { name: 'Dismissible' }).tap();
+  await ready(page);
+  await page.locator('[data-vaul-handle]').tap();
+  // Vaul delays tap handling for 120ms to distinguish double taps.
+  await page.waitForTimeout(280);
+  await expect(page.locator('.sheet')).toHaveAttribute('data-state', 'open', { timeout: 900 });
+  await page.getByLabel('Close drawer').tap();
+  await expect(page.locator('.sheet')).toHaveCount(0);
+});
+
+// These tests simulate the viewport signal only, not the OS keyboard.
+for (const [reposition, fixed] of [
+  [false, false],
+  [true, false],
+  [true, true],
+]) {
+  test('multi-stage keyboard dismissal: reposition ' + reposition + ' fixed ' + fixed, async ({ page }) => {
+    await ios(page, 'safari');
+    await page.goto('/#keyboard');
+    if (!reposition || fixed) {
+      await page.locator('.mobile-toggle').tap();
+      await page.getByRole('switch', { name: fixed ? 'Fixed top edge' : 'Reposition inputs' }).tap();
+    }
+    await ready(page);
+    const input = page.locator('[data-lab-input]');
+    const sheet = page.locator('.sheet');
+    const bottom = () => sheet.evaluate((e) => Math.round(e.getBoundingClientRect().bottom));
+    const full = await bottom();
+    await input.tap();
+    await expect(input).toBeFocused();
+    await page.keyboard.type('test');
+    await expect(input).toHaveValue('test');
+    async function resize(height) {
+      await page.evaluate((h) => {
+        Object.defineProperty(visualViewport, 'height', { value: h, configurable: true });
+        visualViewport.dispatchEvent(new Event('resize'));
+      }, height);
+    }
+    const inset = 294;
+    await resize(full - inset);
+    expect(await bottom()).toBe(reposition ? full - inset : full);
+    if (reposition) {
+      const field = await input.boundingBox();
+      expect(field.y).toBeGreaterThanOrEqual(0);
+      expect(field.y + field.height).toBeLessThanOrEqual(full - inset + 1);
+    }
+    const reduced = await sheet.boundingBox();
+    await resize(full - inset);
+    expect(await sheet.boundingBox()).toEqual(reduced);
+    await page.locator('[data-vaul-handle]').tap();
+    await expect(input).not.toBeFocused();
+    await resize(full - (fixed ? 85 : 184));
+    await resize(full - 24);
+    await resize(full);
+    expect(await bottom()).toBe(full);
+    expect(await sheet.evaluate((el) => [el.style.height, el.style.bottom])).toEqual(['', '']);
+    await expect(input).toHaveValue('test');
+  });
+}

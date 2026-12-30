@@ -49,6 +49,7 @@ const defaults = {
   dismissible: true,
   fade: 2,
   reposition: true,
+  fixed: false,
   timeout: 100,
   duration: 500,
   readout: false,
@@ -178,6 +179,7 @@ function Controls({ mode, c, set }) {
         {toggle('dismissible', 'Dismissible')}
         {toggle('handleOnly', 'Handle only')}
         {mode === 'keyboard' && toggle('reposition', 'Reposition inputs')}
+        {mode === 'keyboard' && toggle('fixed', 'Fixed top edge')}
         {toggle('readout', 'Live readout')}
       </div>
       <small className="help">
@@ -231,6 +233,7 @@ function Workspace({ mode }) {
             handleOnly={c.handleOnly}
             dismissible={c.dismissible}
             repositionInputs={c.reposition}
+            fixed={c.fixed}
             scrollLockTimeout={c.timeout}
             {...(snap
               ? { snapPoints: stops, fadeFromIndex: c.fade, activeSnapPoint: point, setActiveSnapPoint: move }

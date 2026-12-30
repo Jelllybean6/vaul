@@ -110,18 +110,14 @@ export function usePreventScroll(options: PreventScrollOptions = {}) {
 // 4. When focusing an input, apply a transform to trick Safari into thinking the input is at the top
 //    of the page, which prevents it from scrolling the page. After the input is focused, scroll the element
 //    into view ourselves, without scrolling the whole page.
-// 5. Offset the body by the scroll position using a negative margin and scroll to the top. This should appear the
-//    same visually, but makes the actual scroll position always zero. This is required to make all of the
-//    above work or Safari will still try to scroll the page when focusing an input.
-// 6. As a last resort, handle window scroll events, and scroll back to the top. This can happen when attempting
-//    to navigate to an input with the next/previous buttons that's outside a modal.
+// 5. Preserve the viewport origin; only usePositionFixed owns body offsets.
 function preventScrollMobileSafari() {
   let scrollable: Element;
   let lastY = 0;
   let onTouchStart = (e: TouchEvent) => {
     // Store the nearest scrollable parent element from the element that the user touched.
     scrollable = getScrollParent(e.target as Element);
-    if (scrollable === document.documentElement && scrollable === document.body) {
+    if (scrollable === document.documentElement || scrollable === document.body) {
       return;
     }
 
@@ -202,26 +198,20 @@ function preventScrollMobileSafari() {
     }
   };
 
-  let onWindowScroll = () => {
-    // Last resort. If the window scrolled, scroll it back to the top.
-    // It should always be at the top because the body will have a negative margin (see below).
-    window.scrollTo(0, 0);
+  // Standalone iOS and embedded browsers may not fix the body. Restoring
+  // the window on every press/release would shift the page by its scroll offset.
+  const { scrollX, scrollY } = window;
+  const onWindowScroll = () => {
+    const fixed = document.body.style.position === 'fixed';
+    const x = fixed ? 0 : scrollX;
+    const y = fixed ? 0 : scrollY;
+    if (Math.abs(window.scrollX - x) > 0.5 || Math.abs(window.scrollY - y) > 0.5) window.scrollTo(x, y);
   };
-
-  // Record the original scroll position so we can restore it.
-  // Then apply a negative margin to the body to offset it by the scroll position. This will
-  // enable us to scroll the window to the top, which is required for the rest of this to work.
-  let scrollX = window.pageXOffset;
-  let scrollY = window.pageYOffset;
-
-  let restoreStyles = chain(
-    setStyle(document.documentElement, 'paddingRight', `${window.innerWidth - document.documentElement.clientWidth}px`),
-    // setStyle(document.documentElement, 'overflow', 'hidden'),
-    // setStyle(document.body, 'marginTop', `-${scrollY}px`),
+  const restoreStyles = setStyle(
+    document.documentElement,
+    'paddingRight',
+    `${window.innerWidth - document.documentElement.clientWidth}px`,
   );
-
-  // Scroll to the top. The negative margin on the body will make this appear the same.
-  window.scrollTo(0, 0);
 
   let removeEvents = chain(
     addEvent(document, 'touchstart', onTouchStart, { passive: false, capture: true }),
@@ -232,10 +222,8 @@ function preventScrollMobileSafari() {
   );
 
   return () => {
-    // Restore styles and scroll the page back to where it was.
     restoreStyles();
     removeEvents();
-    window.scrollTo(scrollX, scrollY);
   };
 }
 
