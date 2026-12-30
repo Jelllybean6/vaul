@@ -5,7 +5,7 @@ import { createTrace, Probe, Monitor, Readout, download } from './diagnostics';
 import './lab.css';
 import { PositionPage } from './position';
 import { ViewportPolicy } from '../../src/viewport-policy';
-import { Comparison, useComparison } from './keyboard';
+import { Comparison, NativeRestore, useComparison } from './keyboard';
 
 const paths = {
   standard: 'M3 5h18v14H3z M3 11h18 M10 14h4',
@@ -59,7 +59,8 @@ const defaults = {
   readout: false,
 };
 const repo = 'https://github.com/Jelllybean6/vaul';
-const initialSettings = (mode) => (mode === 'keyboard' ? { ...defaults, strategy: 'Original' } : defaults);
+const initialSettings = (mode) =>
+  mode === 'keyboard' ? { ...defaults, strategy: 'Restore', reposition: false } : defaults;
 const fromURL = () => (Object.hasOwn(scenarios, location.hash.slice(1)) ? location.hash.slice(1) : 'standard');
 
 function Artwork() {
@@ -237,7 +238,7 @@ function LabRoot({ policy, ...props }) {
 }
 function Workspace({ mode, position = false }) {
   const [c, set] = useState(() =>
-    position ? { ...defaults, strategy: 'Native', reposition: false, lengthMode: 'Long' } : initialSettings(mode),
+    position ? { ...initialSettings(mode), lengthMode: 'Long', opacity: 5 } : initialSettings(mode),
   );
   const [trace] = useState(() => createTrace(position));
   const [open, show] = useState(false);
@@ -274,21 +275,18 @@ function Workspace({ mode, position = false }) {
       {...(snap ? { snapPoints: stops, fadeFromIndex: c.fade, activeSnapPoint: point, setActiveSnapPoint: move } : {})}
     >
       <Probe trace={trace} />
+      {c.strategy === 'Restore' && <NativeRestore trace={trace} />}
       {position ? <PositionPage trace={trace} settings={c} set={set} trigger={trigger} /> : trigger}
       <D.Portal>
         <D.Overlay className="shade" style={{ ...style, backgroundColor: `rgb(0 0 0 / ${c.opacity}%)` }} />
         <D.Content
-          className={'sheet ' + mode + (position ? '' : ' refined')}
-          data-soft-edge={!position && c.opacity <= 10 ? '' : undefined}
-          style={
-            position
-              ? style
-              : {
-                  ...style,
-                  '--desktop-width': c.desktopWidth,
-                  '--edge-alpha': c.opacity <= 10 ? (20 - c.opacity) / 200 : undefined,
-                }
-          }
+          className={'sheet ' + mode + ' refined'}
+          data-soft-edge={c.opacity <= 10 ? '' : undefined}
+          style={{
+            ...style,
+            '--desktop-width': c.desktopWidth,
+            '--edge-alpha': c.opacity <= 10 ? (20 - c.opacity) / 200 : undefined,
+          }}
           onAnimationEnd={(e) => {
             if (e.target === e.currentTarget) trace.log('CSS animation ended');
           }}
@@ -382,7 +380,7 @@ function Workspace({ mode, position = false }) {
       {mode === 'keyboard' && (
         <Comparison
           strategy={c.strategy}
-          select={(strategy) => set({ ...c, strategy, reposition: strategy !== 'Native' })}
+          select={(strategy) => set({ ...c, strategy, reposition: !['Native', 'Restore'].includes(strategy) })}
         />
       )}
       <div className="grid">

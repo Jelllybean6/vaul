@@ -39,5 +39,14 @@ export function positionRun() {
     }
     if (!sample.focus && !active && name !== 'Field pressed') armed = false;
   }
-  return { initial, cycles, observe };
+  function restored(beforeY, afterY) {
+    const last = cycles.at(-1);
+    if (!last) return;
+    last.beforeRestoreY = Math.round(beforeY);
+    last.afterRestoreY = Math.round(afterY);
+    last.endY = last.afterRestoreY;
+    last.residual = last.endY - last.startY;
+    last.totalDelta = last.endY - initial.scrollY;
+  }
+  return { initial, cycles, observe, restored };
 }

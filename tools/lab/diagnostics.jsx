@@ -11,8 +11,12 @@ export function createTrace(position = false) {
   function notify() {
     listeners.forEach((fn) => fn());
   }
-  return {
+  const trace = {
     position,
+    restored(beforeY, afterY) {
+      measurement?.restored(beforeY, afterY);
+      trace.log('Native position restored', { scrollY: Math.round(afterY) });
+    },
     read: () => data,
     subscribe(fn) {
       listeners.add(fn);
@@ -46,6 +50,7 @@ export function createTrace(position = false) {
       notify();
     },
   };
+  return trace;
 }
 
 export function Probe({ trace }) {

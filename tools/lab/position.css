@@ -49,6 +49,7 @@
 }
 .position-options {
   justify-content: space-between;
+  margin-top: 6px;
 }
 .position-options div {
   background: var(--surface);

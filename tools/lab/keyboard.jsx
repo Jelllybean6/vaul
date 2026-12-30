@@ -1,5 +1,11 @@
 import React, { useMemo, useLayoutEffect } from 'react';
 import { isIOS } from '../../src/browser';
+import { useNativeRestore } from '../../src/use-native-restore';
+
+export function NativeRestore({ trace }) {
+  useNativeRestore(trace.restored);
+  return null;
+}
 
 const descriptions = {
   Original: 'Current Lab behavior. Adjust the drawer and correct page scroll.',
@@ -7,6 +13,7 @@ const descriptions = {
   B: 'On iOS, let the page move while editing. Restore it after dismissal.',
   'A+B': 'Combine the viewport check with deferred iOS scroll correction.',
   Native: 'Turn off Vaul input repositioning and its scroll lock.',
+  Restore: 'Native input positioning. On iOS, return the page to its starting position after each keyboard dismissal.',
 };
 
 export function Comparison({ strategy, select }) {
