@@ -22,7 +22,23 @@ Open [localhost:4188](http://127.0.0.1:4188). Restart after source changes. The 
 | `#standard` | Set Close threshold to 25%, then 50%. | Pull slowly by one third. Compare with a quick flick; velocity can override distance. |
 | `#snap` | Change Dim from between 43%, 68% and 93%. | Open at the first stop. Check backdrop opacity, move between stops and try the handle. |
 | `#scroll` | Change Scroll guard in milliseconds. | Scroll down and back, then pull from the top. Distinguish scrolling from dismissal. |
-| `#keyboard` | Compare Reposition inputs on and off. | Focus the field on a real phone, type, dismiss the keyboard and close. Check for jumps, hidden controls and page displacement. |
+| `#keyboard` | Compare Original, A, B, A+B and Native. | Focus the field on a real phone, type, dismiss the keyboard and close. Check for jumps, hidden controls and page displacement. |
+
+## Keyboard comparison
+
+Close the drawer before changing strategy. Keep the default 500 ms and other settings constant. Try each strategy twice, once at the top and once after scrolling. Use the same input, Done and close sequence. Export once after the ten opens, without reloading or leaving Keyboard. Repeat the best candidate after switching apps. Record any white gap, toolbar change, lost focus or displaced page even if the log looks normal.
+
+| Strategy | Difference from the second iOS candidate |
+| --- | --- |
+| Original | No change to the keyboard or scroll policy. |
+| A | At unit scale, skip a measurement if visual height plus top offset exceeds inner height by more than one CSS pixel. Valid offsets still move the drawer. |
+| B | Only in Vaul's iOS lock: keep touch containment but defer window correction during editing. Restore a displaced origin after blur and viewport recovery, or on close. Without VisualViewport, keep the original policy. |
+| A+B | Apply both independently. Outside iOS this is A. |
+| Native | Equivalent to the previous Reposition inputs switch being off. This also bypasses Vaul's own scroll lock. Radix and the modal remain active. |
+
+The export records the strategy per attempt, drawer and field bounds, computed bottom, root height, visual page position and scale. Correction events distinguish requests, deferrals and restores. Browser samples cannot capture every composited frame. A missing event is not proof that the page stayed still.
+
+The [React Aria sheet design](https://react-aria.adobe.com/blog/sheet) separates keyboard accommodation from scroll prevention. [React Modal Sheet](https://github.com/Temzasse/react-modal-sheet) discusses content-dependent avoidance strategies. These are design references, not imported implementations. See [VisualViewport](https://developer.mozilla.org/en-US/docs/Web/API/VisualViewport) for the coordinate spaces. The one-pixel check is an experiment, not a browser guarantee: a persistent mismatch could leave stale geometry. B may expose more page motion. Do not promote either without device checks. Remove the private context when the experiment ends.
 
 Reset restores scenario controls. Switching scenarios also resets the trace. The CSS duration override tests entry and exit styles, not the library's 500 ms JavaScript timers or drag physics. A shorter CSS duration can leave a temporary drag guard. The explicit close buttons change controlled state so non-dismissible cases also have an exit.
 

@@ -16,7 +16,7 @@ The physical report was intermittent: the field sometimes became usable only aft
 
 1. Record iOS version, browser, build footer, mode and hardware keyboard state. Disconnect external keyboards. Use a direct tab rather than an in-app preview.
 2. In Keyboard, open, tap once, type one character, dismiss with the keyboard control, then tap the same field again. Repeat ten times, including immediately after opening and after the animation. Include a scrolled page and one trip to the home screen and back. Record successful first taps out of ten. Never count a focus outline without a usable keyboard as success.
-3. With the keyboard still up, tap Done in the input row. Repeat with the keyboard Return key. Check the Note confirmed event and export **before** switching away from Keyboard. Compare Reposition inputs on and off separately. On failure record the system bar and keyboard using synthetic input, not personal content.
+3. With the keyboard still up, tap Done in the input row. Repeat with the keyboard Return key. Check the Note confirmed event and export **before** switching away from Keyboard. Follow the [keyboard comparison](../../tools/lab/README.md#keyboard-comparison) for a separate controlled run. On failure record the system bar and keyboard using synthetic input, not personal content.
 4. Check Standard, Snap points, Scrolling and Keyboard in light and dark modes. Film open, slow drag, snap down, close button and outside tap. The page should stay still, the navbar should remain visible if originally in view and the upper edge should brighten progressively. Check Android Chrome as well.
 
 ## Stable gate

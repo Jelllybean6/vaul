@@ -272,6 +272,75 @@ test('handle tap respects non-dismissible mode', async ({ page }) => {
 });
 
 // These tests simulate the viewport signal only, not the OS keyboard.
+async function viewportSample(page, layout, height, offsetTop = 0, scale = 1) {
+  return page.evaluate(
+    ({ layout, height, offsetTop, scale }) => {
+      Object.defineProperty(window, 'innerHeight', { value: layout, configurable: true });
+      for (const [key, value] of Object.entries({ height, offsetTop, scale })) {
+        Object.defineProperty(visualViewport, key, { value, configurable: true });
+      }
+      visualViewport.dispatchEvent(new Event('resize'));
+      return document.querySelector('.sheet').style.bottom;
+    },
+    { layout, height, offsetTop, scale },
+  );
+}
+
+test('compare the same viewport sequence and retain runs without typed text', async ({ page }) => {
+  await ios(page, 'safari');
+  await page.goto('/#keyboard');
+  const variants = ['Original', 'A', 'B', 'A+B', 'Native'];
+  for (const variant of variants) {
+    await page.getByRole('button', { name: variant, exact: true }).tap();
+    await ready(page);
+    const field = page.locator('[data-lab-input]');
+    await field.tap();
+    await field.fill('never-export-this');
+    const guarded = variant === 'A' || variant === 'A+B';
+    const native = variant === 'Native';
+    const stable = native ? '' : '330px';
+    expect(await viewportSample(page, 714, 384)).toBe(stable);
+    expect(await viewportSample(page, 577, 384, 261)).toBe(guarded || native ? stable : '0px');
+    expect(await viewportSample(page, 714, 384)).toBe(stable);
+    expect(await viewportSample(page, 714, 384, 40)).toBe(native ? '' : '290px');
+    expect(await viewportSample(page, 714, 260, 20, 2)).toBe(native ? '' : '290px');
+    expect(await viewportSample(page, 400, 200)).toBe(native ? '' : '200px');
+    await field.blur();
+    expect(await viewportSample(page, 714, 714)).toBe('');
+    await page.getByLabel('Close drawer').tap();
+    await expect(page.locator('.sheet')).toHaveCount(0);
+  }
+  const downloading = page.waitForEvent('download');
+  await page.getByTitle('Export report').tap();
+  const json = await fs.readFile(await (await downloading).path(), 'utf8');
+  expect(json).not.toContain('never-export-this');
+  const report = JSON.parse(json);
+  expect([...report.previous.reverse(), report].map((r) => r.settings.strategy)).toEqual(variants);
+});
+
+test('B defers an iOS pan until both blur and viewport recovery', async ({ page }) => {
+  await ios(page, 'standalone');
+  await page.goto('/#keyboard');
+  await page.getByRole('button', { name: 'B', exact: true }).tap();
+  await page.locator('.mobile-toggle').tap();
+  await page.evaluate(() => window.scrollTo(0, 180));
+  await ready(page);
+  const origin = await page.evaluate(() => scrollY);
+  expect(origin).toBeGreaterThan(0);
+  const field = page.locator('[data-lab-input]');
+  await field.tap();
+  await viewportSample(page, 714, 384);
+  await page.evaluate(() => {
+    window.scrollTo(0, 55);
+    window.dispatchEvent(new Event('scroll'));
+  });
+  await field.blur();
+  await viewportSample(page, 714, 590);
+  expect(await page.evaluate(() => scrollY)).toBe(55);
+  await viewportSample(page, 714, 714);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(origin);
+});
+
 for (const [reposition, fixed] of [
   [false, false],
   [true, false],
@@ -280,9 +349,10 @@ for (const [reposition, fixed] of [
   test('multi-stage keyboard dismissal: reposition ' + reposition + ' fixed ' + fixed, async ({ page }) => {
     await ios(page, 'safari');
     await page.goto('/#keyboard');
-    if (!reposition || fixed) {
+    if (!reposition) await page.getByRole('button', { name: 'Native', exact: true }).tap();
+    if (fixed) {
       await page.locator('.mobile-toggle').tap();
-      await page.getByRole('switch', { name: fixed ? 'Fixed top edge' : 'Reposition inputs' }).tap();
+      await page.getByRole('switch', { name: 'Fixed top edge' }).tap();
     }
     await ready(page);
     const input = page.locator('[data-lab-input]');
