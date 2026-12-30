@@ -1,0 +1,13 @@
+{
+  "name": "vaul-lab",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "npm run build && playwright test --config=playwright.config.cjs",
+    "start": "npm run build && node serve.cjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "esbuild": "0.25.12"
+  }
+}
