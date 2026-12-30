@@ -120,9 +120,13 @@ for (const variant of ['standalone', 'embedded', 'safari']) {
     await page.mouse.move(handle.x + 16, handle.y + 2);
     await page.mouse.down();
     expect(Math.abs((await y()) - before), 'press').toBeLessThan(2);
+    // 16 px in <40 ms would intentionally close via the 0.4 px/ms flick rule.
+    // Keep this a slow pull even on fast CI hosts. gestures.spec.cjs tests flicks.
+    await page.waitForTimeout(180);
     await page.mouse.move(handle.x + 16, handle.y + 18, { steps: 8 });
     expect(Math.abs((await y()) - before), 'move').toBeLessThan(2);
     await page.mouse.up();
+    await expect(page.locator('.sheet')).toHaveAttribute('data-state', 'open');
     expect(Math.abs((await y()) - before), 'release').toBeLessThan(2);
     await page.getByLabel('Close drawer').tap();
     await expect(page.locator('.sheet')).toHaveCount(0);
