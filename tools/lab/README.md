@@ -30,8 +30,12 @@ Reset restores scenario controls. Switching scenarios also resets the trace. The
 
 - **Source:** Lab imports the local source and its private React context, not a registry package. This gives access to actual state without changing library exports. It is not a test of the published bundle. The host uses the repository's React version, which may differ from the comparison playground.
 - **Inspector:** Open and Dragging are library flags. Dragging can become true on pointer press before a visible move. Snap point is the selected stop, not a pixel measurement. Input focus comes from the active test field. Viewport is the browser window in CSS pixels; visible height comes from VisualViewport when available.
-- **Event log:** Newest first. The last 150 samples are kept in memory. Opening starts a fresh run. Resize events are sampled at most once per frame. The keyboard flag is the library's estimate, not a measurement of the physical keyboard.
-- **Export report:** A local JSON download includes the build revision, React version, scenario, opening settings, last state and chronological samples. No entered text, key values, URLs or user-agent strings are recorded. No upload occurs. Review the file before sharing and attach OS, browser version and observations separately.
+- **Event log:** Open the in-drawer panel to switch between Inspector and Event log. The minus button folds the panel. The original monitor remains available after closing. The number beside the live indicator identifies each attempt. Look for Field pressed, Native tap, Input focused and Input received. Page hidden and Page resumed help distinguish a retry after switching apps. A focused element alone does not prove that iOS displayed its keyboard.
+- **Export report:** Schema 2 stores up to ten attempts per scenario, each capped at 150 samples. Opening starts a new run; switching scenarios or reloading resets history. Export after closing, before navigating away. A download includes revision, React version, settings and chronological samples, never entered text, key values or a user-agent string. No upload occurs. Review the file before sharing.
+
+## iPhone acceptance and release policy
+
+See [the device checklist and decision log](../../docs/qa/ios-focus.md). This is a test candidate. Mobile WebKit emulation does not qualify a build as stable.
 
 ## Checks
 

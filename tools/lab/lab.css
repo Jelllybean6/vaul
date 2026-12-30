@@ -33,7 +33,12 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  font:
+    14px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Arial,
+    sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 button,
@@ -98,6 +103,7 @@ footer {
   justify-content: space-between;
 }
 header {
+  background-color: var(--bg);
   border-bottom: 1px solid var(--border);
 }
 .bar,
@@ -251,7 +257,9 @@ p {
   justify-content: center;
   min-height: 415px;
   gap: 22px;
-  background: radial-gradient(var(--dots) 1px, transparent 1.2px) center/17px 17px, var(--surface);
+  background:
+    radial-gradient(var(--dots) 1px, transparent 1.2px) center/17px 17px,
+    var(--surface);
 }
 .caption,
 .live {
@@ -333,7 +341,9 @@ output,
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
-  font: 12px ui-monospace, monospace;
+  font:
+    12px ui-monospace,
+    monospace;
 }
 input[type='range'] {
   width: 100%;
@@ -441,7 +451,11 @@ footer {
 }
 dd,
 .events {
-  font: 13px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font:
+    13px/1.6 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
 }
 dd {
   margin-top: 5px;
@@ -472,6 +486,14 @@ footer {
 .shade {
   position: fixed;
   inset: 0;
+}
+.edge-tint {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 16px;
+  padding-top: 16px;
+  background-clip: content-box;
+  pointer-events: none;
 }
 .sheet {
   position: fixed;
@@ -725,4 +747,122 @@ footer {
   font: 11px/1.5 monospace;
   white-space: nowrap;
   padding: 6px 10px;
+}
+.controls small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.47;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.switch-control + .switch-control {
+  margin-top: 8px;
+}
+.preview {
+  align-self: start;
+  height: clamp(414px, 65vh, 730px);
+  position: sticky;
+  top: 14px;
+}
+.sheet .inside {
+  flex: none;
+  margin: 16px 0;
+  background: var(--surface);
+}
+.inside .tabs {
+  gap: 13px;
+  padding: 0 12px;
+}
+.inside .tabs button {
+  min-height: 40px;
+  font-size: 12px;
+}
+.inside .tabs .fold {
+  min-width: 22px;
+  justify-content: center;
+  font-size: 18px;
+}
+.inside .events {
+  height: 108px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px 10px;
+  font-size: 11px;
+}
+.inside .events div {
+  grid-template-columns: 66px 1fr auto;
+}
+.inside dl {
+  height: 108px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 9px 0;
+  gap: 7px 0;
+}
+.inside dl div {
+  padding: 0 9px;
+}
+.inside dd,
+.inside dt {
+  font-size: 11px;
+  white-space: nowrap;
+  margin: 0;
+}
+.sheet.keyboard .note {
+  margin-top: 10px;
+}
+.sheet.keyboard p {
+  margin: 5px 0 12px;
+}
+.sheet .done {
+  margin-top: 6px;
+}
+.sheet-body {
+  min-height: 0;
+}
+.keyboard .sheet-body {
+  scroll-padding-block: 12px;
+}
+.sheet.scroll .sheet-body {
+  padding-bottom: 40px;
+}
+@media (max-width: 730px) {
+  .preview {
+    position: relative;
+    height: 295px;
+    top: 0;
+  }
+  .sheet-body {
+    padding-inline: 16px;
+  }
+  .sheet .inside {
+    margin-block: 12px;
+  }
+  .sheet.keyboard h2 {
+    font-size: 20px;
+  }
+  .sheet.keyboard .sheet-body {
+    padding-top: 0;
+  }
+  .sheet.keyboard .grip {
+    padding: 14px 0;
+  }
+  .sheet.keyboard .note input {
+    padding: 10px 12px;
+  }
+}
+@media (max-width: 375px) {
+  .inside .tabs {
+    gap: 8px;
+    padding-inline: 8px;
+  }
+  .inside .live i {
+    display: none;
+  }
+  .inside dl div {
+    padding: 0 5px;
+  }
+  .inside dd,
+  .inside dt {
+    font-size: 10px;
+  }
 }

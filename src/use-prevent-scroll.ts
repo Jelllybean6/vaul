@@ -3,8 +3,6 @@
 import { useEffect, useLayoutEffect } from 'react';
 import { isIOS } from './browser';
 
-const KEYBOARD_BUFFER = 24;
-
 export const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 interface PreventScrollOptions {
@@ -22,9 +20,6 @@ function chain(...callbacks: any[]): (...args: any[]) => void {
     }
   };
 }
-
-// @ts-ignore
-const visualViewport = typeof document !== 'undefined' && window.visualViewport;
 
 export function isScrollable(node: Element): boolean {
   let style = window.getComputedStyle(node);
@@ -89,28 +84,9 @@ export function usePreventScroll(options: PreventScrollOptions = {}) {
   }, [isDisabled]);
 }
 
-// Mobile Safari is a whole different beast. Even with overflow: hidden,
-// it still scrolls the page in many situations:
-//
-// 1. When the bottom toolbar and address bar are collapsed, page scrolling is always allowed.
-// 2. When the keyboard is visible, the viewport does not resize. Instead, the keyboard covers part of
-//    it, so it becomes scrollable.
-// 3. When tapping on an input, the page always scrolls so that the input is centered in the visual viewport.
-//    This may cause even fixed position elements to scroll off the screen.
-// 4. When using the next/previous buttons in the keyboard to navigate between inputs, the whole page always
-//    scrolls, even if the input is inside a nested scrollable element that could be scrolled instead.
-//
-// In order to work around these cases, and prevent scrolling without jankiness, we do a few things:
-//
-// 1. Prevent default on `touchmove` events that are not in a scrollable element. This prevents touch scrolling
-//    on the window.
-// 2. Prevent default on `touchmove` events inside a scrollable element when the scroll position is at the
-//    top or bottom. This avoids the whole page scrolling instead, but does prevent overscrolling.
-// 3. Prevent default on `touchend` events on input elements and handle focusing the element ourselves.
-// 4. When focusing an input, apply a transform to trick Safari into thinking the input is at the top
-//    of the page, which prevents it from scrolling the page. After the input is focused, scroll the element
-//    into view ourselves, without scrolling the whole page.
-// 5. Preserve the viewport origin; only usePositionFixed owns body offsets.
+// Contain touch scrolling, but leave taps and editing to the browser. Moving
+// a field off-screen and focusing it on touchend can separate DOM focus from
+// the native keyboard. The drawer handles viewport changes after native focus.
 function preventScrollMobileSafari() {
   let scrollable: Element;
   let lastY = 0;
@@ -150,54 +126,6 @@ function preventScrollMobileSafari() {
     lastY = y;
   };
 
-  let onTouchEnd = (e: TouchEvent) => {
-    let target = e.target as HTMLElement;
-
-    // Apply this change if we're not already focused on the target element
-    if (isInput(target) && target !== document.activeElement) {
-      e.preventDefault();
-
-      // Apply a transform to trick Safari into thinking the input is at the top of the page
-      // so it doesn't try to scroll it into view. When tapping on an input, this needs to
-      // be done before the "focus" event, so we have to focus the element ourselves.
-      target.style.transform = 'translateY(-2000px)';
-      target.focus();
-      requestAnimationFrame(() => {
-        target.style.transform = '';
-      });
-    }
-  };
-
-  let onFocus = (e: FocusEvent) => {
-    let target = e.target as HTMLElement;
-    if (isInput(target)) {
-      // Transform also needs to be applied in the focus event in cases where focus moves
-      // other than tapping on an input directly, e.g. the next/previous buttons in the
-      // software keyboard. In these cases, it seems applying the transform in the focus event
-      // is good enough, whereas when tapping an input, it must be done before the focus event. 🤷‍♂️
-      target.style.transform = 'translateY(-2000px)';
-      requestAnimationFrame(() => {
-        target.style.transform = '';
-
-        // This will have prevented the browser from scrolling the focused element into view,
-        // so we need to do this ourselves in a way that doesn't cause the whole page to scroll.
-        if (visualViewport) {
-          if (visualViewport.height < window.innerHeight) {
-            // If the keyboard is already visible, do this after one additional frame
-            // to wait for the transform to be removed.
-            requestAnimationFrame(() => {
-              scrollIntoView(target);
-            });
-          } else {
-            // Otherwise, wait for the visual viewport to resize before scrolling so we can
-            // measure the correct position to scroll to.
-            visualViewport.addEventListener('resize', () => scrollIntoView(target), { once: true });
-          }
-        }
-      });
-    }
-  };
-
   // Standalone iOS and embedded browsers may not fix the body. Restoring
   // the window on every press/release would shift the page by its scroll offset.
   const { scrollX, scrollY } = window;
@@ -216,8 +144,6 @@ function preventScrollMobileSafari() {
   let removeEvents = chain(
     addEvent(document, 'touchstart', onTouchStart, { passive: false, capture: true }),
     addEvent(document, 'touchmove', onTouchMove, { passive: false, capture: true }),
-    addEvent(document, 'touchend', onTouchEnd, { passive: false, capture: true }),
-    addEvent(document, 'focus', onFocus, true),
     addEvent(window, 'scroll', onWindowScroll),
   );
 
@@ -255,28 +181,6 @@ function addEvent<K extends keyof GlobalEventHandlersEventMap>(
     // @ts-ignore
     target.removeEventListener(event, handler, options);
   };
-}
-
-function scrollIntoView(target: Element) {
-  let root = document.scrollingElement || document.documentElement;
-  while (target && target !== root) {
-    // Find the parent scrollable element and adjust the scroll position if the target is not already in view.
-    let scrollable = getScrollParent(target);
-    if (scrollable !== document.documentElement && scrollable !== document.body && scrollable !== target) {
-      let scrollableTop = scrollable.getBoundingClientRect().top;
-      let targetTop = target.getBoundingClientRect().top;
-      let targetBottom = target.getBoundingClientRect().bottom;
-      // Buffer is needed for some edge cases
-      const keyboardHeight = scrollable.getBoundingClientRect().bottom + KEYBOARD_BUFFER;
-
-      if (targetBottom > keyboardHeight) {
-        scrollable.scrollTop += targetTop - scrollableTop;
-      }
-    }
-
-    // @ts-ignore
-    target = scrollable.parentElement;
-  }
 }
 
 export function isInput(target: Element) {

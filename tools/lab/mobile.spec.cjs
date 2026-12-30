@@ -1,6 +1,90 @@
 const { test, expect } = require('@playwright/test');
 const { buildSync } = require('esbuild');
 const path = require('node:path');
+const fs = require('node:fs/promises');
+
+test('ten first taps and repeat focus after blur retain native touch and never move the field offscreen', async ({
+  page,
+}) => {
+  test.setTimeout(70000);
+  await ios(page, 'safari');
+  await page.goto('/#keyboard');
+  await page.evaluate(() => {
+    window.historyProbe = { touch: [], focus: [] };
+    document.addEventListener('touchend', (e) => {
+      if (e.target.matches('[data-lab-input]')) historyProbe.touch.push(e.defaultPrevented);
+    });
+    document.addEventListener('focusin', (e) => {
+      if (e.target.matches('[data-lab-input]'))
+        historyProbe.focus.push([e.target.style.transform, e.target.getBoundingClientRect().top]);
+    });
+  });
+  for (let i = 0; i < 10; i++) {
+    await ready(page);
+    const input = page.locator('[data-lab-input]');
+    await input.tap();
+    await expect(input).toBeFocused();
+    await page.keyboard.type('private');
+    await input.blur();
+    await input.tap();
+    await expect(input).toBeFocused();
+    await page.keyboard.type('!');
+    expect((await input.inputValue()).replace('!', '')).toBe('private');
+    expect(await input.inputValue()).toHaveLength(8);
+    if (i === 0) {
+      await page.evaluate(() => window.dispatchEvent(new Event('pageshow')));
+      await page.locator('.inside').getByText('Event log').tap();
+      await expect(page.locator('.inside .events')).toContainText('Input received');
+      await page.getByLabel('Hide diagnostics').tap();
+      await expect(page.locator('.inside .events')).toHaveCount(0);
+      await page.getByLabel('Show diagnostics').tap();
+    }
+    await page.getByLabel('Close drawer').tap();
+    await expect(page.locator('.sheet')).toHaveCount(0);
+  }
+  const probe = await page.evaluate(() => historyProbe);
+  expect(probe.touch).toHaveLength(20);
+  expect(probe.touch.every((prevented) => !prevented)).toBe(true);
+  expect(probe.focus).toHaveLength(20);
+  expect(probe.focus.every(([transform, top]) => !transform && top >= 0)).toBe(true);
+  const downloaded = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export report' }).tap();
+  const json = await fs.readFile(await (await downloaded).path(), 'utf8');
+  expect(json).not.toContain('private');
+  expect(JSON.parse(json).previous).toHaveLength(9);
+});
+
+test('page navbar stays in place and edge color fades with the overlay', async ({ page }) => {
+  await ios(page, 'safari');
+  await page.goto('/');
+  const brand = page.locator('.brand');
+  const start = await brand.boundingBox();
+  await ready(page);
+  await expect(brand).toBeVisible();
+  expect(await brand.boundingBox()).toEqual(start);
+  expect(await page.evaluate(() => document.body.style.position)).not.toEqual('fixed');
+  await page.evaluate(() => {
+    window.edgeSamples = [];
+    const capture = () => {
+      const marker = document.querySelector('.edge-tint');
+      if (!marker) return;
+      const color = getComputedStyle(marker).backgroundColor;
+      edgeSamples.push({
+        alpha: parseFloat(color.split(',').pop()),
+        y: document.querySelector('.brand').getBoundingClientRect().y,
+      });
+      requestAnimationFrame(capture);
+    };
+    capture();
+  });
+  await page.getByLabel('Close drawer').tap();
+  await expect(page.locator('.shade')).toHaveCount(0);
+  const samples = await page.evaluate(() => edgeSamples);
+  expect(samples.every((s) => Math.abs(s.y - start.y) < 1)).toBeTruthy();
+  expect(samples.some((s) => s.alpha > 0 && s.alpha < 0.38)).toBeTruthy();
+  expect(samples.at(-1).alpha).toBeLessThan(0.08);
+  expect(await brand.boundingBox()).toEqual(start);
+});
 
 // Playwright emulates the UA, but on Linux WebKit still exposes a Linux platform.
 async function ios(page, variant) {

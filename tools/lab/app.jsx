@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Drawer as D } from '../../src/index';
 import { createTrace, Probe, Monitor, Readout, download } from './diagnostics';
+import { Backdrop } from './backdrop';
 import './lab.css';
 
 const paths = {
@@ -100,7 +101,21 @@ function Artwork() {
     </svg>
   );
 }
+const tips = {
+  'Close threshold':
+    'Slowly pull down past this share of the drawer height to close. A fast flick can close it sooner.',
+  'Overlay opacity': 'How dark the page gets behind the drawer. At 0% it stays visible, but taps are still blocked.',
+  'Scroll guard': 'After scrolling to the top, wait this long before a downward pull can move the drawer.',
+  'CSS duration':
+    'Time for the opening and closing animation. Drag physics and the internal 500 ms guard stay unchanged.',
+  dismissible: 'Allow a swipe, outside tap or Escape to close. When off, use the close button or Done.',
+  handleOnly: 'Start a drag only on the small grip at the top. The rest of the sheet stays available for scrolling.',
+  reposition: 'Adjust the drawer around the keyboard. Turn off to compare the browser’s own positioning.',
+  fixed: 'Try to keep the top edge still by reducing height. The input takes priority if space runs out.',
+  readout: 'Pin live drag, focus and visible height above the drawer. Turn off when checking the status bar.',
+};
 function Range({ name, value, min, max, step = 5, unit = '%', change }) {
+  const id = React.useId();
   return (
     <label className="range">
       <span>
@@ -113,6 +128,7 @@ function Range({ name, value, min, max, step = 5, unit = '%', change }) {
       <input
         type="range"
         aria-label={name}
+        aria-describedby={id}
         min={min}
         max={max}
         step={step}
@@ -120,6 +136,7 @@ function Range({ name, value, min, max, step = 5, unit = '%', change }) {
         onChange={(e) => change(+e.target.value)}
         style={{ '--fill': ((value - min) / (max - min)) * 100 + '%' }}
       />
+      <small id={id}>{tips[name]}</small>
     </label>
   );
 }
@@ -127,10 +144,19 @@ function Controls({ mode, c, set }) {
   const bind = (key) => (v) => set((prev) => ({ ...prev, [key]: v }));
   function toggle(key, label) {
     return (
-      <button className="option" role="switch" aria-checked={c[key]} onClick={() => bind(key)(!c[key])}>
-        {label}
-        <span />
-      </button>
+      <div className="switch-control">
+        <button
+          className="option"
+          role="switch"
+          aria-describedby={'tip-' + key}
+          aria-checked={c[key]}
+          onClick={() => bind(key)(!c[key])}
+        >
+          {label}
+          <span />
+        </button>
+        <small id={'tip-' + key}>{tips[key]}</small>
+      </div>
     );
   }
   return (
@@ -146,16 +172,19 @@ function Controls({ mode, c, set }) {
         </button>
       </div>
       {mode === 'snap' ? (
-        <label className="select">
-          Dim from
-          <select value={c.fade} onChange={(e) => bind('fade')(+e.target.value)}>
-            {stops.map((p, i) => (
-              <option key={p} value={i}>
-                {Math.round(p * 100)}%
-              </option>
-            ))}
-          </select>
-        </label>
+        <div>
+          <label className="select">
+            Dim from
+            <select aria-describedby="tip-dim" value={c.fade} onChange={(e) => bind('fade')(+e.target.value)}>
+              {stops.map((p, i) => (
+                <option key={p} value={i}>
+                  {Math.round(p * 100)}%
+                </option>
+              ))}
+            </select>
+          </label>
+          <small id="tip-dim">The first stop that dims the background. Choose 43% to dim it from the start.</small>
+        </div>
       ) : (
         <Range name="Close threshold" min={10} max={90} value={c.threshold} change={bind('threshold')} />
       )}
@@ -182,13 +211,6 @@ function Controls({ mode, c, set }) {
         {mode === 'keyboard' && toggle('fixed', 'Fixed top edge')}
         {toggle('readout', 'Live readout')}
       </div>
-      <small className="help">
-        {mode === 'snap'
-          ? 'The overlay starts at the selected stop.'
-          : mode === 'scroll'
-          ? 'Scroll guard delays dragging after scrolling.'
-          : 'Duration affects entry and exit CSS only. Internal timers stay at 500 ms.'}
-      </small>
     </aside>
   );
 }
@@ -227,6 +249,7 @@ function Workspace({ mode }) {
           </div>
           <Artwork />
           <D.Root
+            noBodyStyles
             open={open}
             onOpenChange={change}
             closeThreshold={c.threshold / 100}
@@ -244,7 +267,7 @@ function Workspace({ mode }) {
               Open drawer <Icon name="arrow" />
             </D.Trigger>
             <D.Portal>
-              <D.Overlay className="shade" style={{ ...style, backgroundColor: 'rgb(0 0 0 / ' + c.opacity + '%)' }} />
+              <Backdrop opacity={c.opacity} duration={c.duration} />
               <D.Content
                 className={'sheet ' + mode}
                 style={style}
@@ -289,6 +312,7 @@ function Workspace({ mode }) {
                         : 'Outside taps and swipes are disabled. Use the close button.'}
                     </p>
                   )}
+                  <Monitor trace={trace} inside />
                   {mode === 'scroll' && (
                     <ol>
                       {Array.from({ length: 30 }, (_, i) => (
