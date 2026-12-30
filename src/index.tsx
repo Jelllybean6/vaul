@@ -23,6 +23,7 @@ import { useControllableState } from './use-controllable-state';
 import { useScaleBackground } from './use-scale-background';
 import { usePositionFixed } from './use-position-fixed';
 import { isIOS } from './browser';
+import { ViewportPolicy } from './viewport-policy';
 
 export interface WithFadeFromProps {
   /**
@@ -239,7 +240,9 @@ export function Root({
     snapToSequentialPoint,
   });
 
+  const { measureHeight, deferScrollCorrection } = React.useContext(ViewportPolicy);
   usePreventScroll({
+    deferScrollCorrection,
     isDisabled:
       !isOpen || isDragging || !modal || justReleased || !hasBeenOpened || !repositionInputs || !disablePreventScroll,
   });
@@ -512,7 +515,9 @@ export function Root({
     function onVisualViewportChange() {
       const drawer = drawerRef.current;
       if (!drawer || !view || view.height <= 0 || view.scale !== 1) return;
-      const gap = Math.max(0, window.innerHeight - view.height);
+      const layoutHeight = measureHeight ? measureHeight(view) : window.innerHeight;
+      if (layoutHeight === null) return;
+      const gap = Math.max(0, layoutHeight - view.height);
       if (gap <= restingGap + 1) {
         restore();
         return;
@@ -558,7 +563,7 @@ export function Root({
       window.removeEventListener('pageshow', onVisualViewportChange);
       restore();
     };
-  }, [isOpen, repositionInputs, fixed, keyboardSnapOffset]);
+  }, [isOpen, repositionInputs, fixed, keyboardSnapOffset, measureHeight]);
 
   function closeDrawer(fromWithin?: boolean) {
     cancelDrag();

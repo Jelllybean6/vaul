@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { Drawer as D } from '../../src/index';
 import { createTrace, Probe, Monitor, Readout, download } from './diagnostics';
 import './lab.css';
+import { ViewportPolicy } from '../../src/viewport-policy';
+import { Comparison, useComparison } from './keyboard';
 
 const paths = {
   standard: 'M3 5h18v14H3z M3 11h18 M10 14h4',
@@ -55,6 +57,7 @@ const defaults = {
   readout: false,
 };
 const repo = 'https://github.com/Jelllybean6/vaul';
+const initialSettings = (mode) => (mode === 'keyboard' ? { ...defaults, strategy: 'Original' } : defaults);
 const fromURL = () => (Object.hasOwn(scenarios, location.hash.slice(1)) ? location.hash.slice(1) : 'standard');
 
 function Artwork() {
@@ -109,7 +112,6 @@ const tips = {
     'Time for the opening and closing animation. Drag physics and the internal 500 ms guard stay unchanged.',
   dismissible: 'Allow a swipe, outside tap or Escape to close. When off, use the close button or Done.',
   handleOnly: 'Start a drag only on the small grip at the top. The rest of the sheet stays available for scrolling.',
-  reposition: 'Adjust the drawer around the keyboard. Turn off to compare the browser’s own positioning.',
   fixed: 'Try to keep the top edge still by reducing height. The input takes priority if space runs out.',
   readout: 'Pin live drag, focus and visible height above the drawer. Turn off when checking the status bar.',
 };
@@ -165,7 +167,7 @@ function Controls({ mode, c, set }) {
           <Icon name="controls" />
           Controls
         </h2>
-        <button className="reset" onClick={() => set(defaults)}>
+        <button className="reset" onClick={() => set(initialSettings(mode))}>
           <Icon name="reset" />
           Reset
         </button>
@@ -206,17 +208,24 @@ function Controls({ mode, c, set }) {
       <div className="switches">
         {toggle('dismissible', 'Dismissible')}
         {toggle('handleOnly', 'Handle only')}
-        {mode === 'keyboard' && toggle('reposition', 'Reposition inputs')}
-        {mode === 'keyboard' && toggle('fixed', 'Fixed top edge')}
+        {mode === 'keyboard' && c.reposition && toggle('fixed', 'Fixed top edge')}
         {toggle('readout', 'Live readout')}
       </div>
     </aside>
   );
 }
+function LabRoot({ policy, ...props }) {
+  return (
+    <ViewportPolicy.Provider value={policy}>
+      <D.Root {...props} />
+    </ViewportPolicy.Provider>
+  );
+}
 function Workspace({ mode }) {
-  const [c, set] = useState(defaults);
+  const [c, set] = useState(() => initialSettings(mode));
   const [trace] = useState(createTrace);
   const [open, show] = useState(false);
+  const policy = useComparison(c.strategy, trace, open);
   const [point, move] = useState(stops[0]);
   const [expanded, expand] = useState(false);
   const [label, title, description] = scenarios[mode];
@@ -241,13 +250,20 @@ function Workspace({ mode }) {
           Export report
         </button>
       </div>
+      {mode === 'keyboard' && (
+        <Comparison
+          strategy={c.strategy}
+          select={(strategy) => set({ ...c, strategy, reposition: strategy !== 'Native' })}
+        />
+      )}
       <div className="grid">
         <div className="preview">
           <div className="caption">
             <i /> Live preview
           </div>
           <Artwork />
-          <D.Root
+          <LabRoot
+            policy={policy}
             noBodyStyles
             open={open}
             onOpenChange={change}
@@ -347,7 +363,7 @@ function Workspace({ mode }) {
                 </div>
               </D.Content>
             </D.Portal>
-          </D.Root>
+          </LabRoot>
         </div>
         <button className="mobile-toggle" aria-expanded={expanded} onClick={() => expand(!expanded)}>
           <Icon name="controls" /> Controls <span>{expanded ? '−' : '+'}</span>

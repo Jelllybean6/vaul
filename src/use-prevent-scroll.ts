@@ -8,7 +8,7 @@ export const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayo
 interface PreventScrollOptions {
   /** Whether the scroll lock is disabled. */
   isDisabled?: boolean;
-  focusCallback?: () => void;
+  deferScrollCorrection?: (x: number, y: number) => boolean;
 }
 
 function chain(...callbacks: any[]): (...args: any[]) => void {
@@ -61,7 +61,7 @@ let restore: () => void;
  * shift due to the scrollbars disappearing.
  */
 export function usePreventScroll(options: PreventScrollOptions = {}) {
-  let { isDisabled } = options;
+  const { isDisabled, deferScrollCorrection } = options;
 
   useIsomorphicLayoutEffect(() => {
     if (isDisabled) {
@@ -71,7 +71,7 @@ export function usePreventScroll(options: PreventScrollOptions = {}) {
     preventScrollCount++;
     if (preventScrollCount === 1) {
       if (isIOS()) {
-        restore = preventScrollMobileSafari();
+        restore = preventScrollMobileSafari(deferScrollCorrection);
       }
     }
 
@@ -81,13 +81,13 @@ export function usePreventScroll(options: PreventScrollOptions = {}) {
         restore?.();
       }
     };
-  }, [isDisabled]);
+  }, [isDisabled, deferScrollCorrection]);
 }
 
 // Contain touch scrolling, but leave taps and editing to the browser. Moving
 // a field off-screen and focusing it on touchend can separate DOM focus from
 // the native keyboard. The drawer handles viewport changes after native focus.
-function preventScrollMobileSafari() {
+function preventScrollMobileSafari(deferScrollCorrection?: PreventScrollOptions['deferScrollCorrection']) {
   let scrollable: Element;
   let lastY = 0;
   let onTouchStart = (e: TouchEvent) => {
@@ -133,7 +133,8 @@ function preventScrollMobileSafari() {
     const fixed = document.body.style.position === 'fixed';
     const x = fixed ? 0 : scrollX;
     const y = fixed ? 0 : scrollY;
-    if (Math.abs(window.scrollX - x) > 0.5 || Math.abs(window.scrollY - y) > 0.5) window.scrollTo(x, y);
+    if (Math.abs(window.scrollX - x) <= 0.5 && Math.abs(window.scrollY - y) <= 0.5) return;
+    if (!deferScrollCorrection?.(x, y)) window.scrollTo(x, y);
   };
   const restoreStyles = setStyle(
     document.documentElement,

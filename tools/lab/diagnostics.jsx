@@ -48,7 +48,19 @@ export function Probe({ trace }) {
   useEffect(() => {
     const view = window.visualViewport;
     function sample(name) {
+      const drawer = document.querySelector('.sheet');
+      const box = drawer?.getBoundingClientRect();
+      const input = drawer?.querySelector('[data-lab-input]')?.getBoundingClientRect();
       const state = {
+        drawerTop: box?.top ?? null,
+        drawerBottom: box?.bottom ?? null,
+        drawerHeight: box?.height ?? null,
+        computedBottom: drawer ? getComputedStyle(drawer).bottom : null,
+        fieldTop: input?.top ?? null,
+        fieldBottom: input?.bottom ?? null,
+        documentClientHeight: document.documentElement.clientHeight,
+        visualViewportPageTop: view?.pageTop ?? null,
+        scale: view?.scale ?? null,
         width: window.innerWidth,
         height: window.innerHeight,
         visualHeight: view ? Math.round(view.height) : null,
@@ -98,6 +110,7 @@ export function Probe({ trace }) {
     window.addEventListener('pageshow', returned);
     sample('Viewport sampled');
     window.addEventListener('resize', viewport);
+    window.addEventListener('scroll', viewport);
     view?.addEventListener('resize', viewport);
     view?.addEventListener('scroll', viewport);
     document.addEventListener('focusin', focus);
@@ -105,6 +118,7 @@ export function Probe({ trace }) {
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('resize', viewport);
+      window.removeEventListener('scroll', viewport);
       view?.removeEventListener('resize', viewport);
       view?.removeEventListener('scroll', viewport);
       document.removeEventListener('focusin', focus);
