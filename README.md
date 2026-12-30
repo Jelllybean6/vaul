@@ -2,20 +2,22 @@
 
 # Vaul
 
+[**Open Vaul Lab ↗**](https://jelllybean6.github.io/vaul/lab/) · [Lab setup and test instructions](tools/lab/README.md)
+
 An unstyled drawer for React. Open it from any edge, drag it between snap points, or nest a second drawer inside the first.
 
 **Independent community fork** of [Emil Kowalski’s Vaul](https://github.com/emilkowalski/vaul). This project starts from the Radix-based 1.x implementation. It is not an official release or the upstream [Vaul 2 proposal](https://github.com/emilkowalski/vaul/pull/662).
 
 [Development notes](docs/maintenance.md) · [Examples](test/src/app) · [Report a bug](https://github.com/Jelllybean6/vaul/issues/new) · [MIT](LICENSE.md)
 
-## Try the fork locally
+## Try the fork locally (Node 24)
 
 There is no separate npm release yet. Installing `vaul` from the registry gives you the upstream package, not this fork.
 
 ```sh
 git clone https://github.com/Jelllybean6/vaul.git
 cd vaul
-corepack enable
+npm install -g pnpm@10.34.10
 pnpm install --frozen-lockfile
 pnpm build
 pnpm --dir test dev --hostname 127.0.0.1

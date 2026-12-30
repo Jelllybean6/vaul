@@ -33,13 +33,13 @@ export default defineConfig({
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     trace: 'on-first-retry',
-    baseURL: 'http://localhost:3000',
+    baseURL: 'http://127.0.0.1:3000',
   },
   webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:3000',
+    command: 'pnpm start --hostname 127.0.0.1',
+    url: 'http://127.0.0.1:3000',
     cwd: './test',
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
   },
   /* Configure projects for major browsers */
   projects: [

@@ -5,7 +5,7 @@ import React from 'react';
 import { DrawerContext, useDrawerContext } from './context';
 import './style.css';
 import { usePreventScroll, isInput } from './use-prevent-scroll';
-import { useComposedRefs } from './use-composed-refs';
+import { useComposedRefs } from '@radix-ui/react-compose-refs';
 import { useSnapPoints } from './use-snap-points';
 import { set, getTranslate, dampenValue, isVertical, reset } from './helpers';
 import {
@@ -110,13 +110,13 @@ export type DialogProps = {
   defaultOpen?: boolean;
   /**
    * When set to `true` prevents scrolling on the document body on mount, and restores it on unmount.
-   * @default false
+   * @default true
    */
   disablePreventScroll?: boolean;
   /**
-   * When `true` Vaul will reposition inputs rather than scroll then into view if the keyboard is in the way.
+   * When `true` Vaul will reposition inputs rather than scroll them into view if the keyboard is in the way.
    * Setting it to `false` will fall back to the default browser behavior.
-   * @default true when {@link snapPoints} is defined
+   * @default true
    */
   repositionInputs?: boolean;
   /**
