@@ -1,0 +1,96 @@
+.position-page {
+  min-width: 0;
+}
+.ruler {
+  overflow: hidden;
+  color: var(--muted);
+  background: repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px 20px) left top / 12px 100%
+    no-repeat;
+}
+.ruler span {
+  display: block;
+  height: 100px;
+  border-top: 1px solid var(--border);
+  padding: 6px 20px;
+  font: 12px monospace;
+}
+.ruler span:nth-child(5n + 1) {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.position-panel {
+  position: fixed;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94%, 520px);
+  max-height: 92svh;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: clamp(12px, 4vw, 20px);
+  background: var(--bg);
+  box-shadow: 0 6px 32px #17263c14;
+}
+.position-panel h1 {
+  padding: 0;
+  font-size: 21px;
+}
+.position-panel p {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 10px 0 14px;
+}
+.position-options,
+.position-options div {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.position-options {
+  justify-content: space-between;
+}
+.position-options div {
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 3px;
+}
+.position-options button {
+  font-size: 13px;
+  padding: 9px 7px;
+  border-radius: 8px;
+}
+.position-options [aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--inverse);
+}
+.position-panel .monitor {
+  margin: 14px 0;
+}
+.position-panel dl {
+  grid-template-columns: repeat(3, 1fr);
+  row-gap: 10px;
+  padding: 12px 0;
+}
+.position-panel dl div {
+  padding: 0 8px;
+}
+.position-panel .tabs {
+  gap: 10px;
+  padding: 0 10px;
+}
+.position-panel .export {
+  position: static;
+  font-size: 12px;
+  padding: 9px;
+}
+.position-panel small {
+  font-size: 11px;
+}
+.position-panel small a {
+  text-decoration: underline;
+}
+.position-panel .primary {
+  font-size: 14px;
+  padding: 12px;
+}

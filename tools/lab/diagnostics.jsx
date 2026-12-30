@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useDrawerContext } from '../../src/context';
+import { positionRun, positionSample } from './position-metrics';
 
 // This store is lab-only. Its subscribers never re-render the drawer under test.
-export function createTrace() {
+export function createTrace(position = false) {
+  let measurement;
   let start = performance.now();
   let data = { events: [], state: {}, run: null, previous: [], attempt: 0 };
   const listeners = new Set();
@@ -10,6 +12,7 @@ export function createTrace() {
     listeners.forEach((fn) => fn());
   }
   return {
+    position,
     read: () => data,
     subscribe(fn) {
       listeners.add(fn);
@@ -18,18 +21,28 @@ export function createTrace() {
     begin(run) {
       start = performance.now();
       const previous = data.run
-        ? [{ number: data.attempt, settings: data.run, events: [...data.events].reverse() }, ...data.previous].slice(
-            0,
-            9,
-          )
+        ? [
+            { number: data.attempt, settings: data.run, measurement, events: [...data.events].reverse() },
+            ...data.previous,
+          ].slice(0, position ? 99 : 9)
         : [];
-      data = { ...data, events: [], run, previous, attempt: data.attempt + 1 };
+      measurement = position ? positionRun() : undefined;
+      data = {
+        ...data,
+        measurement,
+        state: position ? measurement.initial : data.state,
+        events: [],
+        run,
+        previous,
+        attempt: data.attempt + 1,
+      };
       notify();
     },
     log(name, state = {}) {
       const next = { ...data.state, ...state };
       const entry = { ms: Math.round(performance.now() - start), name, ...next };
-      data = { ...data, state: next, events: [entry, ...data.events].slice(0, 150) };
+      if (measurement && state.visualHeight != null) measurement.observe(name, entry);
+      data = { ...data, state: next, events: [entry, ...data.events].slice(0, position ? 500 : 150) };
       notify();
     },
   };
@@ -68,7 +81,8 @@ export function Probe({ trace }) {
         scrollY: Math.round(window.scrollY),
         focus: document.activeElement?.matches('[data-lab-input]') || false,
         keyboardEstimate: isOpen && keyboardIsOpen.current,
-        headerY: Math.round(document.querySelector('header').getBoundingClientRect().top),
+        headerY: trace.position ? null : Math.round(document.querySelector('header').getBoundingClientRect().top),
+        ...(trace.position && positionSample()),
         visible: document.visibilityState === 'visible',
       };
       trace.log(name, state);
@@ -132,9 +146,10 @@ export function Probe({ trace }) {
 }
 
 export function download(trace, scenario, settings) {
-  const { run, events, state, previous, attempt } = trace.read();
+  const { run, events, state, previous, attempt, measurement } = trace.read();
   const report = {
-    schema: 2,
+    schema: trace.position ? 3 : 2,
+    measurement,
     attempt,
     previous,
     revision: __REV__,
@@ -162,17 +177,27 @@ export function Readout({ trace }) {
   );
 }
 export function Monitor({ trace, inside = false }) {
-  const { state, events, attempt } = useSyncExternalStore(trace.subscribe, trace.read);
+  const { state, events, attempt, measurement } = useSyncExternalStore(trace.subscribe, trace.read);
   const [log, show] = useState(false);
   const [collapsed, collapse] = useState(false);
-  const fields = [
-    ['Open', state.open],
-    ['Dragging', state.dragging],
-    ['Input focus', state.focus],
-    ['Snap point', state.snap ? Math.round(state.snap * 100) + '%' : null],
-    ['Viewport', state.width ? state.width + ' × ' + state.height : null],
-    ['Visible height', state.visualHeight ? state.visualHeight + ' px' : null],
-  ];
+  const start = measurement?.initial.scrollY;
+  const fields = trace.position
+    ? [
+        ['Initial Y', start],
+        ['Current Y', state.scrollY],
+        ['Delta', start == null ? null : state.scrollY - start],
+        ['Max scroll', state.maximumScroll],
+        ['Cycles (est.)', measurement?.cycles.length ?? 0],
+        ['Residual', measurement?.cycles.at(-1)?.residual],
+      ]
+    : [
+        ['Open', state.open],
+        ['Dragging', state.dragging],
+        ['Input focus', state.focus],
+        ['Snap point', state.snap ? Math.round(state.snap * 100) + '%' : null],
+        ['Viewport', state.width ? state.width + ' × ' + state.height : null],
+        ['Visible height', state.visualHeight ? state.visualHeight + ' px' : null],
+      ];
   return (
     <section
       className={'monitor' + (inside ? ' inside' : '')}

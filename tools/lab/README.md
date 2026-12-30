@@ -26,6 +26,8 @@ Open [localhost:4188](http://127.0.0.1:4188). Restart after source changes. The 
 
 ## Keyboard comparison
 
+For the separate Native position fixture open [the local position test](http://127.0.0.1:4188/#position) directly in a new tab. See the [device protocol, evidence and schema 3 notes](../../docs/qa/native-position.md). The ordinary scenarios below keep schema 2.
+
 Close the drawer before changing strategy. Keep the default 500 ms and other settings constant. Try each strategy twice, once at the top and once after scrolling. Use the same input, Done and close sequence. Export once after the ten opens, without reloading or leaving Keyboard. Repeat the best candidate after switching apps. Record any white gap, toolbar change, lost focus or displaced page even if the log looks normal.
 
 | Strategy | Difference from the second iOS candidate |
