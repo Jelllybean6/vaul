@@ -272,6 +272,65 @@ test('handle tap respects non-dismissible mode', async ({ page }) => {
 });
 
 // These tests simulate the viewport signal only, not the OS keyboard.
+test('Native position records per-cycle and total drift, including recovery after close', async ({ page }) => {
+  await ios(page, 'safari');
+  await page.goto('/#position');
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  const values = page.locator('main dd');
+  const full = await page.evaluate(() => innerHeight);
+  await expect(values.nth(3)).toHaveText(String(full * 5));
+  await button('Short').tap();
+  await expect(values.nth(3)).toHaveText(String(Math.round(full * 0.32)));
+  await button('Long').tap();
+  await button('Near end').tap();
+  await expect(values.nth(1)).toHaveText(String(full * 5 - 60));
+  await button('Middle').tap();
+  const start = Math.round(full * 2.5);
+  await expect(values.nth(1)).toHaveText(String(start));
+  await ready(page);
+  const field = page.locator('[data-lab-input]');
+  for (const [i, drift] of [225, 225, 450].entries()) {
+    await field.tap();
+    await field.fill('do-not-record');
+    await viewportSample(page, full, full - 330);
+    await expect(values.nth(4)).toHaveText(String(i + 1));
+    await page.evaluate((y) => window.scrollTo(0, y), start + drift);
+    if (i === 2) {
+      await button('Done').tap();
+      await expect(page.locator('.sheet')).toHaveCount(0);
+    } else await field.blur();
+    await viewportSample(page, full, full);
+    await expect(values.nth(5)).toHaveText(i === 1 ? '0' : '225');
+  }
+  await expect(values.nth(2)).toHaveText('450');
+  await button('Top').tap();
+  await expect(values.nth(1)).toHaveText('0');
+  const downloading = page.waitForEvent('download');
+  await button('Export report').tap();
+  const json = await fs.readFile(await (await downloading).path(), 'utf8');
+  expect(json).not.toContain('do-not-record');
+  const report = JSON.parse(json);
+  expect(report.measurement.cycles.map((c) => c.totalDelta)).toEqual([225, 225, 450]);
+  expect(report.settings).toMatchObject({ strategy: 'Native', duration: 500, reposition: false, lengthMode: 'Long' });
+});
+
+test('position keeps more than ten opens and ignores hardware focus without shrink', async ({ page }) => {
+  test.setTimeout(45000);
+  await page.goto('/#position');
+  for (let i = 0; i < 12; i++) {
+    await ready(page);
+    await page.locator('[data-lab-input]').tap();
+    await page.getByLabel('Close drawer').tap();
+    await expect(page.locator('.sheet')).toHaveCount(0);
+  }
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export report' }).tap();
+  const report = JSON.parse(await fs.readFile(await (await downloading).path(), 'utf8'));
+  expect(report.previous).toHaveLength(11);
+  expect(report.previous.at(-1).number).toBe(1);
+  expect(report.measurement.cycles).toEqual([]);
+});
+
 async function viewportSample(page, layout, height, offsetTop = 0, scale = 1) {
   return page.evaluate(
     ({ layout, height, offsetTop, scale }) => {
@@ -280,7 +339,7 @@ async function viewportSample(page, layout, height, offsetTop = 0, scale = 1) {
         Object.defineProperty(visualViewport, key, { value, configurable: true });
       }
       visualViewport.dispatchEvent(new Event('resize'));
-      return document.querySelector('.sheet').style.bottom;
+      return document.querySelector('.sheet')?.style.bottom;
     },
     { layout, height, offsetTop, scale },
   );

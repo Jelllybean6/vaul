@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Drawer as D } from '../../src/index';
 import { createTrace, Probe, Monitor, Readout, download } from './diagnostics';
 import './lab.css';
+import { PositionPage } from './position';
 import { ViewportPolicy } from '../../src/viewport-policy';
 import { Comparison, useComparison } from './keyboard';
 
@@ -221,9 +222,11 @@ function LabRoot({ policy, ...props }) {
     </ViewportPolicy.Provider>
   );
 }
-function Workspace({ mode }) {
-  const [c, set] = useState(() => initialSettings(mode));
-  const [trace] = useState(createTrace);
+function Workspace({ mode, position = false }) {
+  const [c, set] = useState(() =>
+    position ? { ...defaults, strategy: 'Native', reposition: false, lengthMode: 'Long' } : initialSettings(mode),
+  );
+  const [trace] = useState(() => createTrace(position));
   const [open, show] = useState(false);
   const policy = useComparison(c.strategy, trace, open);
   const [point, move] = useState(stops[0]);
@@ -238,6 +241,110 @@ function Workspace({ mode }) {
     }
     show(next);
   }
+  const trigger = (
+    <D.Trigger className="primary">
+      Open drawer <Icon name="arrow" />
+    </D.Trigger>
+  );
+  const drawer = (
+    <LabRoot
+      policy={policy}
+      noBodyStyles
+      open={open}
+      onOpenChange={change}
+      closeThreshold={c.threshold / 100}
+      handleOnly={c.handleOnly}
+      dismissible={c.dismissible}
+      repositionInputs={c.reposition}
+      fixed={c.fixed}
+      scrollLockTimeout={c.timeout}
+      {...(snap ? { snapPoints: stops, fadeFromIndex: c.fade, activeSnapPoint: point, setActiveSnapPoint: move } : {})}
+    >
+      <Probe trace={trace} />
+      {position ? <PositionPage trace={trace} settings={c} set={set} trigger={trigger} /> : trigger}
+      <D.Portal>
+        <D.Overlay className="shade" style={{ ...style, backgroundColor: `rgb(0 0 0 / ${c.opacity}%)` }} />
+        <D.Content
+          className={'sheet ' + mode}
+          style={style}
+          onAnimationEnd={(e) => {
+            if (e.target === e.currentTarget) trace.log('CSS animation ended');
+          }}
+        >
+          <div className="grip">
+            <D.Handle />
+          </div>
+          <div className="sheet-body">
+            <div className="row">
+              <D.Title>{title}</D.Title>
+              <button aria-label="Close drawer" onClick={() => show(false)}>
+                <Icon name="close" />
+              </button>
+            </div>
+            <D.Description>{description}</D.Description>
+            {snap && (
+              <div className="stops">
+                {stops.map((s) => (
+                  <button key={s} aria-pressed={point === s} onClick={() => move(s)}>
+                    {Math.round(s * 100)}%
+                  </button>
+                ))}
+              </div>
+            )}
+            {mode === 'keyboard' && (
+              <form
+                className="note"
+                data-vaul-no-drag=""
+                onPointerDown={(event) => event.stopPropagation()}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  trace.log('Note confirmed');
+                  show(false);
+                }}
+              >
+                <label htmlFor="test-note">Test note</label>
+                <div className="note-entry">
+                  <input
+                    id="test-note"
+                    data-lab-input=""
+                    placeholder="Type a few words"
+                    enterKeyHint="done"
+                    autoComplete="off"
+                  />
+                  <button type="submit" className="primary">
+                    Done
+                  </button>
+                </div>
+                <small>For testing only. Nothing is saved or sent.</small>
+              </form>
+            )}
+            {mode === 'standard' && (
+              <p>
+                {c.handleOnly ? 'Drag using the handle only. ' : ''}
+                {c.dismissible
+                  ? 'Slow pulls close at ' + c.threshold + '% of the drawer height. A fast flick can close it sooner.'
+                  : 'Outside taps and swipes are disabled. Use the close button.'}
+              </p>
+            )}
+            <Monitor trace={trace} inside />
+            {mode === 'scroll' && (
+              <ol>
+                {Array.from({ length: 30 }, (_, i) => (
+                  <li key={i}>List item {i + 1}</li>
+                ))}
+              </ol>
+            )}
+            {mode !== 'keyboard' && (
+              <button className="done" onClick={() => show(false)}>
+                Done
+              </button>
+            )}
+          </div>
+        </D.Content>
+      </D.Portal>
+    </LabRoot>
+  );
+  if (position) return drawer;
   return (
     <main>
       <div className="title">
@@ -262,108 +369,7 @@ function Workspace({ mode }) {
             <i /> Live preview
           </div>
           <Artwork />
-          <LabRoot
-            policy={policy}
-            noBodyStyles
-            open={open}
-            onOpenChange={change}
-            closeThreshold={c.threshold / 100}
-            handleOnly={c.handleOnly}
-            dismissible={c.dismissible}
-            repositionInputs={c.reposition}
-            fixed={c.fixed}
-            scrollLockTimeout={c.timeout}
-            {...(snap
-              ? { snapPoints: stops, fadeFromIndex: c.fade, activeSnapPoint: point, setActiveSnapPoint: move }
-              : {})}
-          >
-            <Probe trace={trace} />
-            <D.Trigger className="primary">
-              Open drawer <Icon name="arrow" />
-            </D.Trigger>
-            <D.Portal>
-              <D.Overlay className="shade" style={{ ...style, backgroundColor: `rgb(0 0 0 / ${c.opacity}%)` }} />
-              <D.Content
-                className={'sheet ' + mode}
-                style={style}
-                onAnimationEnd={(e) => {
-                  if (e.target === e.currentTarget) trace.log('CSS animation ended');
-                }}
-              >
-                <div className="grip">
-                  <D.Handle />
-                </div>
-                <div className="sheet-body">
-                  <div className="row">
-                    <D.Title>{title}</D.Title>
-                    <button aria-label="Close drawer" onClick={() => show(false)}>
-                      <Icon name="close" />
-                    </button>
-                  </div>
-                  <D.Description>{description}</D.Description>
-                  {snap && (
-                    <div className="stops">
-                      {stops.map((s) => (
-                        <button key={s} aria-pressed={point === s} onClick={() => move(s)}>
-                          {Math.round(s * 100)}%
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {mode === 'keyboard' && (
-                    <form
-                      className="note"
-                      data-vaul-no-drag=""
-                      onPointerDown={(event) => event.stopPropagation()}
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        trace.log('Note confirmed');
-                        show(false);
-                      }}
-                    >
-                      <label htmlFor="test-note">Test note</label>
-                      <div className="note-entry">
-                        <input
-                          id="test-note"
-                          data-lab-input=""
-                          placeholder="Type a few words"
-                          enterKeyHint="done"
-                          autoComplete="off"
-                        />
-                        <button type="submit" className="primary">
-                          Done
-                        </button>
-                      </div>
-                      <small>For testing only. Nothing is saved or sent.</small>
-                    </form>
-                  )}
-                  {mode === 'standard' && (
-                    <p>
-                      {c.handleOnly ? 'Drag using the handle only. ' : ''}
-                      {c.dismissible
-                        ? 'Slow pulls close at ' +
-                          c.threshold +
-                          '% of the drawer height. A fast flick can close it sooner.'
-                        : 'Outside taps and swipes are disabled. Use the close button.'}
-                    </p>
-                  )}
-                  <Monitor trace={trace} inside />
-                  {mode === 'scroll' && (
-                    <ol>
-                      {Array.from({ length: 30 }, (_, i) => (
-                        <li key={i}>List item {i + 1}</li>
-                      ))}
-                    </ol>
-                  )}
-                  {mode !== 'keyboard' && (
-                    <button className="done" onClick={() => show(false)}>
-                      Done
-                    </button>
-                  )}
-                </div>
-              </D.Content>
-            </D.Portal>
-          </LabRoot>
+          {drawer}
         </div>
         <button className="mobile-toggle" aria-expanded={expanded} onClick={() => expand(!expanded)}>
           <Icon name="controls" /> Controls <span>{expanded ? '−' : '+'}</span>
@@ -431,4 +437,6 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById('root')).render(<App />);
+createRoot(document.getElementById('root')).render(
+  location.hash === '#position' ? <Workspace mode="keyboard" position /> : <App />,
+);
