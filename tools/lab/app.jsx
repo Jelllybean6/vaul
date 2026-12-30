@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Drawer as D } from '../../src/index';
 import { createTrace, Probe, Monitor, Readout, download } from './diagnostics';
-import { Backdrop } from './backdrop';
 import './lab.css';
 
 const paths = {
@@ -40,7 +39,7 @@ const scenarios = {
   standard: ['Standard', 'Standard drawer', 'Compare a slow pull with a quick downward flick.'],
   snap: ['Snap points', 'Snap points', 'Drag between three stops or tap the handle to cycle.'],
   scroll: ['Scrolling', 'Scrollable content', 'Scroll to the top, then pull down to dismiss.'],
-  keyboard: ['Keyboard', 'Keyboard & focus', 'Focus the field and check whether it stays visible.'],
+  keyboard: ['Keyboard', 'Keyboard & focus', 'Type a note, then tap Done or press Enter.'],
 };
 const stops = [0.43, 0.68, 0.93];
 const defaults = {
@@ -267,7 +266,7 @@ function Workspace({ mode }) {
               Open drawer <Icon name="arrow" />
             </D.Trigger>
             <D.Portal>
-              <Backdrop opacity={c.opacity} duration={c.duration} />
+              <D.Overlay className="shade" style={{ ...style, backgroundColor: `rgb(0 0 0 / ${c.opacity}%)` }} />
               <D.Content
                 className={'sheet ' + mode}
                 style={style}
@@ -296,11 +295,31 @@ function Workspace({ mode }) {
                     </div>
                   )}
                   {mode === 'keyboard' && (
-                    <label className="note">
-                      Test note
-                      <input data-lab-input="" placeholder="Type a few words" autoComplete="off" />
-                      <small>Text is never included in the report.</small>
-                    </label>
+                    <form
+                      className="note"
+                      data-vaul-no-drag=""
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        trace.log('Note confirmed');
+                        show(false);
+                      }}
+                    >
+                      <label htmlFor="test-note">Test note</label>
+                      <div className="note-entry">
+                        <input
+                          id="test-note"
+                          data-lab-input=""
+                          placeholder="Type a few words"
+                          enterKeyHint="done"
+                          autoComplete="off"
+                        />
+                        <button type="submit" className="primary">
+                          Done
+                        </button>
+                      </div>
+                      <small>For testing only. Nothing is saved or sent.</small>
+                    </form>
                   )}
                   {mode === 'standard' && (
                     <p>
@@ -320,9 +339,11 @@ function Workspace({ mode }) {
                       ))}
                     </ol>
                   )}
-                  <button className="done" onClick={() => show(false)}>
-                    Done
-                  </button>
+                  {mode !== 'keyboard' && (
+                    <button className="done" onClick={() => show(false)}>
+                      Done
+                    </button>
+                  )}
                 </div>
               </D.Content>
             </D.Portal>

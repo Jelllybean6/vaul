@@ -30,6 +30,8 @@
   box-sizing: border-box;
 }
 body {
+  position: relative;
+  min-height: 100dvh;
   margin: 0;
   background: var(--bg);
   color: var(--text);
@@ -484,16 +486,9 @@ footer {
   display: none;
 }
 .shade {
-  position: fixed;
+  /* Dim the document, not a fixed layer at the browser's sampling edge. */
+  position: absolute;
   inset: 0;
-}
-.edge-tint {
-  position: fixed;
-  inset: 0 0 auto;
-  height: 16px;
-  padding-top: 16px;
-  background-clip: content-box;
-  pointer-events: none;
 }
 .sheet {
   position: fixed;
@@ -563,18 +558,26 @@ footer {
   margin-top: 24px;
 }
 .note {
-  display: block;
-  margin-top: 36px;
+  position: sticky;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  background: var(--bg);
+  padding-block: 4px;
+}
+.note-entry {
+  display: flex;
+  gap: 10px;
+  margin: 8px 0;
 }
 .note input {
-  display: block;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   padding: 12px;
   font-size: 16px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 9px;
-  margin: 8px 0;
 }
 @media (max-width: 1080px) {
   .layout {

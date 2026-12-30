@@ -54,37 +54,74 @@ test('ten first taps and repeat focus after blur retain native touch and never m
   expect(JSON.parse(json).previous).toHaveLength(9);
 });
 
-test('page navbar stays in place and edge color fades with the overlay', async ({ page }) => {
+test('document overlay covers a scrolled page without moving or replacing the header', async ({ page }) => {
   await ios(page, 'safari');
+  await page.setViewportSize({ width: 402, height: 754 });
   await page.goto('/');
+  await page.locator('.mobile-toggle').tap();
   const brand = page.locator('.brand');
-  const start = await brand.boundingBox();
-  await ready(page);
-  await expect(brand).toBeVisible();
-  expect(await brand.boundingBox()).toEqual(start);
-  expect(await page.evaluate(() => document.body.style.position)).not.toEqual('fixed');
-  await page.evaluate(() => {
-    window.edgeSamples = [];
-    const capture = () => {
-      const marker = document.querySelector('.edge-tint');
-      if (!marker) return;
-      const color = getComputedStyle(marker).backgroundColor;
-      edgeSamples.push({
-        alpha: parseFloat(color.split(',').pop()),
-        y: document.querySelector('.brand').getBoundingClientRect().y,
-      });
-      requestAnimationFrame(capture);
-    };
-    capture();
-  });
-  await page.getByLabel('Close drawer').tap();
-  await expect(page.locator('.shade')).toHaveCount(0);
-  const samples = await page.evaluate(() => edgeSamples);
-  expect(samples.every((s) => Math.abs(s.y - start.y) < 1)).toBeTruthy();
-  expect(samples.some((s) => s.alpha > 0 && s.alpha < 0.38)).toBeTruthy();
-  expect(samples.at(-1).alpha).toBeLessThan(0.08);
-  expect(await brand.boundingBox()).toEqual(start);
+  for (const y of [0, 129]) {
+    await page.evaluate((offset) => scrollTo(0, offset), y);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(y);
+    const start = await brand.boundingBox();
+    await ready(page);
+    await expect(brand).toBeVisible();
+    expect(await brand.boundingBox()).toEqual(start);
+    expect(await page.evaluate(() => document.body.style.position)).not.toEqual('fixed');
+    const shade = page.locator('.shade');
+    await expect(shade).toHaveCSS('position', 'absolute');
+    await expect(shade).toHaveCSS('opacity', '1');
+    const bounds = await shade.boundingBox();
+    expect(bounds.y).toBeLessThanOrEqual(0);
+    expect(bounds.y + bounds.height).toBeGreaterThanOrEqual(754);
+    expect(await page.evaluate(() => document.elementFromPoint(12, 4).classList.contains('shade'))).toBe(true);
+    await page.touchscreen.tap(12, 4);
+    await expect(shade).toHaveCount(0);
+    expect(await brand.boundingBox()).toEqual(start);
+    expect(await page.evaluate(() => scrollY)).toBe(y);
+  }
 });
+
+for (const submit of ['tap', 'enter']) {
+  test('confirm with keyboard visible via ' + submit + ' without scrolling the action into view', async ({ page }) => {
+    await ios(page, 'safari');
+    await page.setViewportSize({ width: 402, height: 754 });
+    await page.goto('/#keyboard');
+    await ready(page);
+    const input = page.locator('[data-lab-input]');
+    const button = page.getByRole('button', { name: 'Done', exact: true });
+    await expect(button).toBeInViewport();
+    await input.tap();
+    await page.keyboard.type('example');
+    await expect(input).toBeFocused();
+    // Real viewport sizes are supplied as signals, not by resizing the layout viewport.
+    for (const height of [600, 384, 275, 185, 384]) {
+      await page.evaluate((h) => {
+        Object.defineProperty(visualViewport, 'height', { value: h, configurable: true });
+        visualViewport.dispatchEvent(new Event('resize'));
+      }, height);
+      const r = await button.boundingBox();
+      expect(r.y).toBeGreaterThanOrEqual(0);
+      expect(r.y + r.height).toBeLessThanOrEqual(height);
+      expect(r.y).toBeCloseTo((await input.boundingBox()).y, 0);
+      expect(
+        await button.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === el;
+        }),
+      ).toBe(true);
+    }
+    await expect(input).toBeFocused();
+    if (submit === 'tap') {
+      const r = await button.boundingBox();
+      await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
+    } else await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.getByText('Event log').click();
+    await expect(page.locator('.events')).toContainText('Note confirmed');
+    await expect(page.locator('.events')).not.toContainText('example');
+  });
+}
 
 // Playwright emulates the UA, but on Linux WebKit still exposes a Linux platform.
 async function ios(page, variant) {
