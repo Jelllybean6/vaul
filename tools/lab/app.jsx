@@ -48,6 +48,7 @@ const stops = [0.43, 0.68, 0.93];
 const defaults = {
   threshold: 25,
   opacity: 40,
+  desktopWidth: '640px',
   handleOnly: false,
   dismissible: true,
   fade: 2,
@@ -107,7 +108,7 @@ function Artwork() {
 const tips = {
   'Close threshold':
     'Slowly pull down past this share of the drawer height to close. A fast flick can close it sooner.',
-  'Overlay opacity': 'How dark the page gets behind the drawer. At 0% it stays visible, but taps are still blocked.',
+  'Overlay opacity': 'At 0–10% a light shadow separates the drawer. Even at 0% the backdrop blocks taps.',
   'Scroll guard': 'After scrolling to the top, wait this long before a downward pull can move the drawer.',
   'CSS duration':
     'Time for the opening and closing animation. Drag physics and the internal 500 ms guard stay unchanged.',
@@ -191,6 +192,18 @@ function Controls({ mode, c, set }) {
         <Range name="Close threshold" min={10} max={90} value={c.threshold} change={bind('threshold')} />
       )}
       <Range name="Overlay opacity" min={0} max={90} value={c.opacity} change={bind('opacity')} />
+      <div className="desktop-width">
+        <label className="select">
+          Desktop width
+          <select value={c.desktopWidth} onChange={(e) => bind('desktopWidth')(e.target.value)}>
+            <option value="480px">480 px</option>
+            <option value="640px">640 px</option>
+            <option value="800px">800 px</option>
+            <option value="960px">960 px</option>
+            <option value="100%">Full width</option>
+          </select>
+        </label>
+      </div>
       {mode === 'scroll' ? (
         <Range name="Scroll guard" min={0} max={500} step={25} unit=" ms" value={c.timeout} change={bind('timeout')} />
       ) : (
@@ -265,8 +278,17 @@ function Workspace({ mode, position = false }) {
       <D.Portal>
         <D.Overlay className="shade" style={{ ...style, backgroundColor: `rgb(0 0 0 / ${c.opacity}%)` }} />
         <D.Content
-          className={'sheet ' + mode}
-          style={style}
+          className={'sheet ' + mode + (position ? '' : ' refined')}
+          data-soft-edge={!position && c.opacity <= 10 ? '' : undefined}
+          style={
+            position
+              ? style
+              : {
+                  ...style,
+                  '--desktop-width': c.desktopWidth,
+                  '--edge-alpha': c.opacity <= 10 ? (20 - c.opacity) / 200 : undefined,
+                }
+          }
           onAnimationEnd={(e) => {
             if (e.target === e.currentTarget) trace.log('CSS animation ended');
           }}

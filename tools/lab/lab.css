@@ -524,6 +524,41 @@ footer {
   flex-direction: column;
   outline: none;
 }
+.sheet.refined {
+  border-radius: 6px 6px 0 0;
+}
+.sheet[data-soft-edge] {
+  box-shadow:
+    0 -3px 18px rgb(0 0 0 / var(--edge-alpha)),
+    0 0 0 1px rgb(var(--edge-color, 0 0 0) / var(--edge-alpha));
+}
+.dark .sheet[data-soft-edge] {
+  --edge-color: 255 255 255;
+}
+.refined h2 {
+  line-height: 30px;
+}
+.refined p {
+  line-height: 22px;
+}
+.refined .inside dt,
+.refined .inside dd {
+  line-height: 17px;
+}
+@media (max-width: 730px) {
+  .desktop-width {
+    display: none;
+  }
+}
+@media (min-width: 731px) {
+  .sheet.refined {
+    max-width: var(--desktop-width);
+    margin-inline: auto;
+  }
+  .refined .sheet-body {
+    width: min(100%, 640px);
+  }
+}
 .sheet[data-vaul-snap-points='false'],
 .shade[data-vaul-snap-points='false'] {
   animation-duration: var(--ms) !important;

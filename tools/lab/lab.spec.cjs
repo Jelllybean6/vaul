@@ -32,10 +32,42 @@ test('mobile controls, threshold, reset, theme and explicit close', async ({ pag
   await expect(page.getByRole('dialog')).toBeVisible();
   await close(page);
 });
+test('bottom sheet width, low opacity edge and reset', async ({ page }) => {
+  await page.goto('/');
+  await controls(page);
+  const width = page.getByRole('combobox', { name: 'Desktop width' });
+  const viewport = await page.evaluate(() => document.documentElement.clientWidth);
+  const desktop = viewport > 730;
+  const sheet = page.locator('.sheet');
+  const opacity = page.getByRole('slider', { name: 'Overlay opacity' });
+  if (desktop) await width.selectOption('480px');
+  else await expect(page.locator('.desktop-width')).toBeHidden();
+  await opacity.press('Home');
+  for (const value of [0, 5, 10, 15]) {
+    if (value) await opacity.press('ArrowRight');
+    await expect(opacity).toHaveValue(String(value));
+    await launch(page);
+    await expect(sheet).toHaveCSS('border-top-left-radius', '6px');
+    if (value <= 10) await expect(sheet).not.toHaveCSS('box-shadow', 'none');
+    else await expect(sheet).toHaveCSS('box-shadow', 'none');
+    const box = await sheet.boundingBox();
+    expect(box.width).toBe(desktop ? 480 : viewport);
+    expect(box.x).toBeCloseTo((viewport - box.width) / 2, 0);
+    await close(page);
+  }
+  if (desktop) {
+    await width.selectOption('100%');
+    await launch(page);
+    expect((await sheet.boundingBox()).width).toBe(viewport);
+    await close(page);
+    await page.getByText('Reset').click();
+    await expect(width).toHaveValue('640px');
+  }
+});
 test('snap state and dimming', async ({ page }) => {
   await page.goto('/#snap');
   await controls(page);
-  await page.locator('select').selectOption('0');
+  await page.getByRole('combobox', { name: 'Dim from' }).selectOption('0');
   await launch(page);
   await expect(page.locator('.shade')).toHaveCSS('opacity', '1');
   await page.getByRole('button', { name: '93%' }).click();
