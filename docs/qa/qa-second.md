@@ -1,0 +1,8 @@
+# Vaul Lab: independent mobile QA
+
+Tested the local build at 127.0.0.1:4188 (35bdb4b) with Playwright WebKit and Chromium, iPhone 13 profile (390 × 664), Chromium platform set to iPhone. Touch gestures used Chromium CDP. No physical keyboard UI was available.
+
+- **Threshold works.** Dragging the slider by touch changed 25% to 90% and back. A slow 105 px downward handle pull on a 283.5 px drawer stayed open at 90% and closed at 25%. A fast 45 px flick closed at 90%, as documented: velocity above 0.4 px/ms overrides distance.
+- **No page jump on plain handle tap.** At scrollY 210, opening fixed the body at top -210 px and reset scrollY to zero, but the trigger stayed at y 231. Closing restored scrollY 210. In Keyboard mode, tapping the field and typing worked in both engines. Tapping the handle transferred focus to a div without moving the sheet or losing text.
+- **Reposition inputs off still moves the drawer.** In WebKit, switch it off (aria-checked=false), open, focus the field, then simulate visualViewport.height changing from 664 to 370 and dispatch resize. The sheet moved up 294 px. The resize effect in src/index.tsx captures repositionInputs but omits it from dependencies.
+- **Stale offset after handle blur.** Continuing the simulated test, tap the handle, then restore visual viewport height in two resize events (480, 664). The drawer retained bottom:184px at full height. The first change over 60 px toggles keyboardIsOpen off; the final resize is ignored because focus has left the input. Test staged keyboard dismissal on a physical phone before attributing the reported jump to this mechanism.

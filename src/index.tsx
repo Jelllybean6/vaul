@@ -22,7 +22,7 @@ import { DrawerDirection } from './types';
 import { useControllableState } from './use-controllable-state';
 import { useScaleBackground } from './use-scale-background';
 import { usePositionFixed } from './use-position-fixed';
-import { isIOS, isMobileFirefox } from './browser';
+import { isIOS } from './browser';
 
 export interface WithFadeFromProps {
   /**
@@ -208,11 +208,9 @@ export function Root({
   const pointerStart = React.useRef(0);
   const keyboardIsOpen = React.useRef(false);
   const shouldAnimate = React.useRef(!defaultOpen);
-  const previousDiffFromInitial = React.useRef(0);
   const drawerRef = React.useRef<HTMLDivElement>(null);
   const drawerHeightRef = React.useRef(drawerRef.current?.getBoundingClientRect().height || 0);
   const drawerWidthRef = React.useRef(drawerRef.current?.getBoundingClientRect().width || 0);
-  const initialDrawerHeight = React.useRef(0);
 
   const onSnapPointChange = React.useCallback((activeSnapPointIndex: number) => {
     // Change openTime ref when we reach the last snap point to prevent dragging for 500ms incase it's scrollable.
@@ -261,6 +259,7 @@ export function Root({
 
   function onPress(event: React.PointerEvent<HTMLDivElement>) {
     if (!dismissible && !snapPoints) return;
+    if (isInput(event.target as Element)) return;
     if (drawerRef.current && !drawerRef.current.contains(event.target as Node)) return;
 
     drawerHeightRef.current = drawerRef.current?.getBoundingClientRect().height || 0;
@@ -473,65 +472,63 @@ export function Root({
     });
   }, []);
 
+  // Track one keyboard session, even when the field blurs before the final resize.
+  const keyboardSnapOffset = activeSnapPointIndex != null ? snapPointsOffset?.[activeSnapPointIndex] ?? 0 : 0;
   React.useEffect(() => {
-    function onVisualViewportChange() {
-      if (!drawerRef.current || !repositionInputs) return;
+    const view = window.visualViewport;
+    if (!isOpen || !repositionInputs || !view) return;
+    let session: { element: HTMLDivElement; height: string; bottom: string; size: number; top: number } | undefined;
 
-      const focusedElement = document.activeElement as HTMLElement;
-      if (isInput(focusedElement) || keyboardIsOpen.current) {
-        const visualViewportHeight = window.visualViewport?.height || 0;
-        const totalHeight = window.innerHeight;
-        // This is the height of the keyboard
-        let diffFromInitial = totalHeight - visualViewportHeight;
-        const drawerHeight = drawerRef.current.getBoundingClientRect().height || 0;
-        // Adjust drawer height only if it's tall enough
-        const isTallEnough = drawerHeight > totalHeight * 0.8;
-
-        if (!initialDrawerHeight.current) {
-          initialDrawerHeight.current = drawerHeight;
-        }
-        const offsetFromTop = drawerRef.current.getBoundingClientRect().top;
-
-        // visualViewport height may change due to somq e subtle changes to the keyboard. Checking if the height changed by 60 or more will make sure that they keyboard really changed its open state.
-        if (Math.abs(previousDiffFromInitial.current - diffFromInitial) > 60) {
-          keyboardIsOpen.current = !keyboardIsOpen.current;
-        }
-
-        if (snapPoints && snapPoints.length > 0 && snapPointsOffset && activeSnapPointIndex) {
-          const activeSnapPointHeight = snapPointsOffset[activeSnapPointIndex] || 0;
-          diffFromInitial += activeSnapPointHeight;
-        }
-        previousDiffFromInitial.current = diffFromInitial;
-        // We don't have to change the height if the input is in view, when we are here we are in the opened keyboard state so we can correctly check if the input is in view
-        if (drawerHeight > visualViewportHeight || keyboardIsOpen.current) {
-          const height = drawerRef.current.getBoundingClientRect().height;
-          let newDrawerHeight = height;
-
-          if (height > visualViewportHeight) {
-            newDrawerHeight = visualViewportHeight - (isTallEnough ? offsetFromTop : WINDOW_TOP_OFFSET);
-          }
-          // When fixed, don't move the drawer upwards if there's space, but rather only change it's height so it's fully scrollable when the keyboard is open
-          if (fixed) {
-            drawerRef.current.style.height = `${height - Math.max(diffFromInitial, 0)}px`;
-          } else {
-            drawerRef.current.style.height = `${Math.max(newDrawerHeight, visualViewportHeight - offsetFromTop)}px`;
-          }
-        } else if (!isMobileFirefox()) {
-          drawerRef.current.style.height = `${initialDrawerHeight.current}px`;
-        }
-
-        if (snapPoints && snapPoints.length > 0 && !keyboardIsOpen.current) {
-          drawerRef.current.style.bottom = `0px`;
-        } else {
-          // Negative bottom value would never make sense
-          drawerRef.current.style.bottom = `${Math.max(diffFromInitial, 0)}px`;
-        }
-      }
+    function restore() {
+      keyboardIsOpen.current = false;
+      if (!session) return;
+      const { element, height, bottom } = session;
+      element.style.height = height;
+      element.style.bottom = bottom;
+      session = undefined;
     }
 
-    window.visualViewport?.addEventListener('resize', onVisualViewportChange);
-    return () => window.visualViewport?.removeEventListener('resize', onVisualViewportChange);
-  }, [activeSnapPointIndex, snapPoints, snapPointsOffset]);
+    function onVisualViewportChange() {
+      const drawer = drawerRef.current;
+      if (!drawer || !view || view.height <= 0 || view.scale !== 1) return;
+      const gap = Math.max(0, window.innerHeight - view.height);
+      if (gap <= 1) {
+        restore();
+        return;
+      }
+      if (!session) {
+        const field = document.activeElement;
+        if (gap <= 60 || !field || !drawer.contains(field) || !isInput(field)) return;
+        const rect = drawer.getBoundingClientRect();
+        session = {
+          element: drawer,
+          height: drawer.style.height,
+          bottom: drawer.style.bottom,
+          size: rect.height,
+          top: rect.top,
+        };
+      }
+      keyboardIsOpen.current = true;
+      const inset = Math.max(0, gap - view.offsetTop + keyboardSnapOffset);
+      const { size, top } = session;
+      const topGap = size > window.innerHeight * 0.8 ? Math.max(0, top) : WINDOW_TOP_OFFSET;
+      if (fixed) {
+        drawer.style.height = `${Math.max(0, size - inset)}px`;
+      } else if (size > view.height) {
+        drawer.style.height = `${Math.max(0, view.height - topGap)}px`;
+      } else {
+        drawer.style.height = session.height;
+      }
+      drawer.style.bottom = `${inset}px`;
+    }
+
+    view.addEventListener('resize', onVisualViewportChange);
+    onVisualViewportChange();
+    return () => {
+      view.removeEventListener('resize', onVisualViewportChange);
+      restore();
+    };
+  }, [isOpen, repositionInputs, fixed, keyboardSnapOffset]);
 
   function closeDrawer(fromWithin?: boolean) {
     cancelDrag();
@@ -1033,17 +1030,12 @@ export const Handle = React.forwardRef<HTMLDivElement, HandleProps>(function (
     // Make sure to clear the timeout id if the user releases the handle before the cancel timeout
     handleCancelInteraction();
 
-    if (!snapPoints || snapPoints.length === 0) {
-      if (!dismissible) {
-        closeDrawer();
-      }
-      return;
-    }
+    if (!snapPoints?.length) return;
 
     const isLastSnapPoint = activeSnapPoint === snapPoints[snapPoints.length - 1];
 
-    if (isLastSnapPoint && dismissible) {
-      closeDrawer();
+    if (isLastSnapPoint) {
+      if (dismissible) closeDrawer();
       return;
     }
 
