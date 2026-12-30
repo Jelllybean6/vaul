@@ -87,6 +87,7 @@ for (const submit of ['tap', 'enter']) {
     await ios(page, 'safari');
     await page.setViewportSize({ width: 402, height: 754 });
     await page.goto('/#keyboard');
+    await page.getByRole('button', { name: 'Original', exact: true }).tap();
     await ready(page);
     const input = page.locator('[data-lab-input]');
     const button = page.getByRole('button', { name: 'Done', exact: true });
@@ -272,10 +273,88 @@ test('handle tap respects non-dismissible mode', async ({ page }) => {
 });
 
 // These tests simulate the viewport signal only, not the OS keyboard.
+for (const [height, drift] of [
+  [714, 261],
+  [754, 301],
+]) {
+  test('Restore keeps native layout and recovers repeated pans at height ' + height, async ({ page }) => {
+    await ios(page, 'safari');
+    await page.setViewportSize({ width: 402, height });
+    await page.goto('/#position');
+    const button = (name) => page.getByRole('button', { name, exact: true });
+    await expect(button('Restore')).toHaveAttribute('aria-pressed', 'true');
+    await button('Middle').tap();
+    const origin = height * 2.5;
+    const y = () => page.evaluate(() => scrollY);
+    await expect.poll(y).toBe(origin);
+    await ready(page);
+    const field = page.locator('[data-lab-input]');
+    const sheet = page.locator('.sheet');
+    await expect(sheet).toHaveCSS('border-top-left-radius', '6px');
+    await expect(sheet).not.toHaveCSS('box-shadow', 'none');
+    for (let i = 1; i <= 3; i++) {
+      await field.tap();
+      await viewportSample(page, height, 384);
+      await page.evaluate((to) => scrollTo(0, to), origin + drift);
+      expect(await viewportSample(page, height, 384, drift)).toBe('');
+      await expect(page.locator('main dd').nth(4)).toHaveText(String(i));
+      expect(await y()).toBe(origin + drift);
+      if (i === 3) {
+        await button('Done').tap();
+        await expect(sheet).toHaveCount(0);
+      } else await field.blur();
+      await viewportSample(page, height, height - 40, 20);
+      expect(await y()).toBe(origin + drift);
+      await viewportSample(page, height, height);
+      await expect.poll(y).toBe(origin);
+      await expect(page.locator('main dd').nth(5)).toHaveText('0');
+    }
+    const downloading = page.waitForEvent('download');
+    await button('Export report').tap();
+    const report = JSON.parse(await fs.readFile(await (await downloading).path(), 'utf8'));
+    expect(report.settings.strategy).toBe('Restore');
+    expect(report.measurement.cycles).toHaveLength(3);
+    for (const cycle of report.measurement.cycles)
+      expect(cycle).toMatchObject({
+        beforeRestoreY: origin + drift,
+        afterRestoreY: origin,
+        residual: 0,
+        totalDelta: 0,
+      });
+  });
+}
+
+test('Restore cancels stale work on zoom, navigation or a new interaction after close', async ({ page }) => {
+  await ios(page, 'safari');
+  for (const reason of ['zoom', 'navigation', 'interaction']) {
+    await page.goto('/?case=' + reason + '#position');
+    const height = await page.evaluate(() => innerHeight);
+    await ready(page);
+    const field = page.locator('[data-lab-input]');
+    await field.tap();
+    await viewportSample(page, height, 384);
+    await page.evaluate(() => scrollTo(0, 200));
+    if (reason === 'zoom') await viewportSample(page, height, 350, 0, 2);
+    if (reason === 'navigation') await page.evaluate(() => history.pushState(null, '', '?next#position'));
+    await field.blur();
+    if (reason === 'interaction') {
+      await page.getByLabel('Close drawer').tap();
+      await expect(page.locator('.sheet')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Middle', exact: true }).tap();
+    }
+    const before = await page.evaluate(() => scrollY);
+    expect(before).toBeGreaterThan(0);
+    await viewportSample(page, height, height);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+  }
+});
+
 test('Native position records per-cycle and total drift, including recovery after close', async ({ page }) => {
   await ios(page, 'safari');
   await page.goto('/#position');
   const button = (name) => page.getByRole('button', { name, exact: true });
+  await button('Native').tap();
   const values = page.locator('main dd');
   const full = await page.evaluate(() => innerHeight);
   await expect(values.nth(3)).toHaveText(String(full * 5));
@@ -408,7 +487,7 @@ for (const [reposition, fixed] of [
   test('multi-stage keyboard dismissal: reposition ' + reposition + ' fixed ' + fixed, async ({ page }) => {
     await ios(page, 'safari');
     await page.goto('/#keyboard');
-    if (!reposition) await page.getByRole('button', { name: 'Native', exact: true }).tap();
+    await page.getByRole('button', { name: reposition ? 'Original' : 'Native', exact: true }).tap();
     if (fixed) {
       await page.locator('.mobile-toggle').tap();
       await page.getByRole('switch', { name: 'Fixed top edge' }).tap();

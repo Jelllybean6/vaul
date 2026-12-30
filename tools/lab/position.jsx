@@ -30,10 +30,20 @@ export function PositionPage({ trace, settings, set, trigger }) {
             Export report
           </button>
         </div>
-        <p>
-          Choose a start once. Show and hide the keyboard repeatedly without moving the page. All positions are in CSS
-          pixels.
-        </p>
+        <p>Repeat without moving the page. After dismissal, check that Delta returns to 0 px.</p>
+        <div className="position-options">
+          <div role="group" aria-label="Keyboard strategy">
+            {['Native', 'Restore'].map((strategy) => (
+              <button
+                key={strategy}
+                aria-pressed={settings.strategy === strategy}
+                onClick={() => set({ ...settings, strategy })}
+              >
+                {strategy}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="position-options">
           <div role="group" aria-label="Page length">
             {['Short', 'Long'].map((lengthMode) => (

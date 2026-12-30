@@ -19,6 +19,20 @@ The 3 px change between runs 6 and 7 is not a keyboard cycle. Initial visible he
 
 A close-only restoration cannot address drift between focus cycles while the same drawer remains open. Compare untouched Native against an isolated per-cycle restoration after viewport recovery, including close-before-recovery. Preserve the pre-focus position and avoid overriding navigation, a new interaction or intentional scroll. Keep the original fixture unchanged. This report does not cover the near-end case.
 
+## Combined candidate: Restore
+
+The [combined position test](https://jelllybean6.github.io/vaul/lab/ios-6/#position) uses the revised sheet with 6 px top corners, 5% backdrop and a light edge. Both strategies share that design. The [keyboard workspace](https://jelllybean6.github.io/vaul/lab/ios-6/#keyboard) also offers desktop width, opacity and duration controls. Restore is preselected in both. The older builds remain controls; the package does not enable the experimental hook by default.
+
+The internal hook lives beneath Root but outside the portal. It records the position before focus, requires a focused editor and a visual height loss over 60 CSS px, then waits for blur, viewport height recovery and return of the visual offset. It rechecks on the next animation frame before correcting a remaining displacement once. It can outlive Content when the user closes the drawer first. No continuous scroll enforcement, guessed keyboard height, fixed delay or intervention during an active drag.
+
+Scope: iOS/iPadOS modal with native input handling, no body fixation and VisualViewport. Ignore zoom, width changes, navigation and interrupted sessions. A viewport that never regains its previous height, a keyboard that hides without blur, or a later browser scroll may leave a residual. Verify on hardware. In particular, look for visible background movement at the instant of recovery.
+
+1. In Long, choose Middle once, then open. Dismiss the system keyboard three times without closing the drawer. Delta and Residual should each return to zero after recovery. Current Y should equal Initial Y, not necessarily zero.
+2. Repeat at Top and Near end. Try Done and swipe dismissal with the keyboard still visible. Check the field and button remain usable.
+3. Close, select Native, choose the same starting point and repeat as a control. Export once. For corrected cycles, beforeRestoreY and afterRestoreY record the actual document position around the correction. Compare the later event samples to detect a second movement.
+
+Synthetic WebKit checks reproduced seven 261 px displacements and three 301 px displacements with zero final delta after each recovery. Separate tests cover closing before recovery, interrupted sessions and the uncorrected control. These are simulated signals, not a physical acceptance result.
+
 ## Observation
 
 On an iPhone 17 Pro in Safari, the modal prevented manual scrolling of the background. The document nevertheless changed position when the keyboard appeared and disappeared. These are different behaviors. In the device report, more than 20 repeats did not reveal further net displacement on the short page.
@@ -43,7 +57,7 @@ Matched crops of the device recording at 65.5 s and 72.5 s. Only the Lab interfa
 
 Original and A are video observations only; the ten-run export retained attempts 3–12. The [comparison](https://jelllybean6.github.io/vaul/lab/ios-3/#keyboard) remains available. Native turns off Vaul input repositioning and its associated scroll hook. The Lab also keeps noBodyStyles enabled. Radix modal behavior remains in place. This does not establish behavior in every consumer layout.
 
-## Controlled test
+## Original controlled test (ios-4)
 
 Open the build directly with the fragment `#position`. Use the phone in portrait at normal zoom without an external keyboard. Both lengths use the same fixed launcher, ruler, input, Native policy and 500 ms drawer. Only ruler height changes: Short = 1.32 and Long = 6 times the window height measured on load. The height does not follow the keyboard. This is a new fixture, not a pixel replica of the old page.
 
