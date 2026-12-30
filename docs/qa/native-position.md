@@ -1,6 +1,23 @@
 # iOS: Background page position shifts after software keyboard dismissal
 
-Status: reproduced on a short page; cumulative displacement is unconfirmed. This is a diagnostic experiment, not a library fix.
+Status: cumulative displacement confirmed on the long fixture. This is a diagnostic experiment, not a library fix.
+
+## Long-page follow-up (issue [#14](https://github.com/Jelllybean6/vaul/issues/14))
+
+The physical device export from [the position fixture](https://jelllybean6.github.io/vaul/lab/ios-4/#position), revision 2bec6abd22d8, contains seven opens and ten completed keyboard cycles. All seven opens used Long. Maximum recorded starting range was 3,570 CSS px. The ruler in the recording moves upward as document Y increases.
+
+| Open | Starting Y | Y at each viewport recovery | Residual per cycle |
+| --- | ---: | --- | ---: |
+| 1 | 0 | 261, 522, 783 | +261 |
+| 2 and 3 | 783 | No field focus; both closed at 783 | n/a |
+| 4 | 783 | 1,044 | +261 |
+| 5 | 1,044 | 1,305 | +261 |
+| 6 | 1,305 | 1,566, 1,827 | +261 |
+| 7 | 1,830 | 2,131, 2,432, 2,733 | +301 |
+
+The 3 px change between runs 6 and 7 is not a keyboard cycle. Initial visible height increased from 714 to 754 px; keyboard-visible height stayed at 384 px. The focused field ended at 215 px in the sampled panned states. The measured residual matched the panned offset in each cycle. Do not hard-code either displacement. These observations are not evidence of manual scroll leakage, nor do they identify a single browser or library cause.
+
+A close-only restoration cannot address drift between focus cycles while the same drawer remains open. Compare untouched Native against an isolated per-cycle restoration after viewport recovery, including close-before-recovery. Preserve the pre-focus position and avoid overriding navigation, a new interaction or intentional scroll. Keep the original fixture unchanged. This report does not cover the near-end case.
 
 ## Observation
 
