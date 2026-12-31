@@ -2,6 +2,7 @@
 
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import React from 'react';
+import { useDrawerMotion } from './motion-context';
 import { DrawerContext, useDrawerContext } from './context';
 import './style.css';
 import { usePreventScroll, isInput } from './use-prevent-scroll';
@@ -9,7 +10,6 @@ import { useComposedRefs } from '@radix-ui/react-compose-refs';
 import { useSnapPoints } from './use-snap-points';
 import { set, getTranslate, dampenValue, isVertical, reset } from './helpers';
 import {
-  TRANSITIONS,
   VELOCITY_THRESHOLD,
   CLOSE_THRESHOLD,
   SCROLL_LOCK_TIMEOUT,
@@ -168,6 +168,7 @@ export function Root({
   container,
   autoFocus = false,
 }: DialogProps) {
+  const { duration, easing, timing } = useDrawerMotion();
   const [isOpen = false, setIsOpen] = useControllableState({
     defaultProp: defaultOpen,
     prop: openProp,
@@ -180,7 +181,7 @@ export function Root({
 
       setTimeout(() => {
         onAnimationEnd?.(o);
-      }, TRANSITIONS.DURATION * 1000);
+      }, duration);
 
       if (o && !modal) {
         if (typeof window !== 'undefined') {
@@ -191,7 +192,6 @@ export function Root({
       }
 
       if (!o) {
-        // This will be removed when the exit animation ends (`500ms`)
         document.body.style.pointerEvents = 'auto';
       }
     },
@@ -214,7 +214,7 @@ export function Root({
   const drawerWidthRef = React.useRef(drawerRef.current?.getBoundingClientRect().width || 0);
 
   const onSnapPointChange = React.useCallback((activeSnapPointIndex: number) => {
-    // Change openTime ref when we reach the last snap point to prevent dragging for 500ms incase it's scrollable.
+    // Change openTime ref when we reach the last snap point to prevent dragging until the animation settles.
     if (snapPoints && activeSnapPointIndex === snapPointsOffset.length - 1) openTime.current = new Date();
   }, []);
 
@@ -300,7 +300,7 @@ export function Root({
     }
 
     // Allow scrolling when animating
-    if (openTime.current && date.getTime() - openTime.current.getTime() < 500) {
+    if (openTime.current && date.getTime() - openTime.current.getTime() < duration) {
       return false;
     }
 
@@ -577,7 +577,7 @@ export function Root({
       if (snapPoints) {
         setActiveSnapPoint(snapPoints[0]);
       }
-    }, TRANSITIONS.DURATION * 1000); // seconds to ms
+    }, duration);
   }
 
   function resetDrawer() {
@@ -587,11 +587,11 @@ export function Root({
 
     set(drawerRef.current, {
       transform: 'translate3d(0, 0, 0)',
-      transition: `transform ${TRANSITIONS.DURATION}s cubic-bezier(${TRANSITIONS.EASE.join(',')})`,
+      transition: `transform ${timing}`,
     });
 
     set(overlayRef.current, {
-      transition: `opacity ${TRANSITIONS.DURATION}s cubic-bezier(${TRANSITIONS.EASE.join(',')})`,
+      transition: `opacity ${timing}`,
       opacity: '1',
     });
 
@@ -612,8 +612,8 @@ export function Root({
                 transformOrigin: 'left',
               }),
           transitionProperty: 'transform, border-radius',
-          transitionDuration: `${TRANSITIONS.DURATION}s`,
-          transitionTimingFunction: `cubic-bezier(${TRANSITIONS.EASE.join(',')})`,
+          transitionDuration: `${duration}ms`,
+          transitionTimingFunction: easing,
         },
         true,
       );
@@ -719,7 +719,7 @@ export function Root({
     }
 
     set(drawerRef.current, {
-      transition: `transform ${TRANSITIONS.DURATION}s cubic-bezier(${TRANSITIONS.EASE.join(',')})`,
+      transition: `transform ${timing}`,
       transform: isVertical(direction)
         ? `scale(${scale}) translate3d(0, ${initialTranslate}px, 0)`
         : `scale(${scale}) translate3d(${initialTranslate}px, 0, 0)`,
@@ -734,7 +734,7 @@ export function Root({
             ? `translate3d(0, ${translateValue}px, 0)`
             : `translate3d(${translateValue}px, 0, 0)`,
         });
-      }, 500);
+      }, duration);
     }
   }
 
@@ -760,7 +760,7 @@ export function Root({
 
     if (o) {
       set(drawerRef.current, {
-        transition: `transform ${TRANSITIONS.DURATION}s cubic-bezier(${TRANSITIONS.EASE.join(',')})`,
+        transition: `transform ${timing}`,
         transform: isVertical(direction)
           ? `scale(${scale}) translate3d(0, ${translate}px, 0)`
           : `scale(${scale}) translate3d(${translate}px, 0, 0)`,

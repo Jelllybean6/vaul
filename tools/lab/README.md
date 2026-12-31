@@ -44,7 +44,13 @@ The export records the strategy per attempt, drawer and field bounds, computed b
 
 The [React Aria sheet design](https://react-aria.adobe.com/blog/sheet) separates keyboard accommodation from scroll prevention. [React Modal Sheet](https://github.com/Temzasse/react-modal-sheet) discusses content-dependent avoidance strategies. These are design references, not imported implementations. See [VisualViewport](https://developer.mozilla.org/en-US/docs/Web/API/VisualViewport) for the coordinate spaces. The one-pixel check is an experiment, not a browser guarantee: a persistent mismatch could leave stale geometry. B may expose more page motion. Do not promote either without device checks. Remove the private context when the experiment ends.
 
-Reset restores scenario controls. Switching scenarios also resets the trace. The CSS duration override tests entry and exit styles, not the library's 500 ms JavaScript timers or drag physics. A shorter CSS duration can leave a temporary drag guard. The explicit close buttons change controlled state so non-dismissible cases also have an exit.
+Reset restores scenario controls. Switching scenarios also resets the trace. The explicit close buttons change controlled state so non-dismissible cases also have an exit.
+
+## Motion controls
+
+In Standard, Snap points, Scrolling and Keyboard, open Controls and change Duration (50–1000 ms in 5 ms steps) or Curve. Drag either point or edit x1, y1, x2 and y2. Enter or blur commits a valid value. The x coordinates accept 0–1, the y coordinates −0.5–1.5, in hundredths. Reset restores 500 ms and cubic-bezier(0.32, 0.72, 0, 1). Each exported attempt includes duration and curve. The separate position fixture keeps its fixed baseline.
+
+Compare Vaul classic and Sheet-like at 500 ms first. Then try the same curve at 350 ms. Soft settle deliberately overshoots. These presets are experiments, not measurements of Apple motion. The settings drive CSS animations and the Lab drawer/overlay transitions, release settling, snap transitions and the opening drag guard. They do not change the release threshold, capture velocity, or animate direct finger tracking. The private context introduces no new public prop or motion dependency. See the [motion comparison](../../docs/qa/motion-comparison.md).
 
 ## Reading the evidence
 

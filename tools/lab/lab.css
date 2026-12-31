@@ -12,7 +12,7 @@
   border-radius: 7px;
   font-size: 13px;
 }
-.comparison button[aria-pressed="true"] {
+.comparison button[aria-pressed='true'] {
   background: var(--primary);
   color: var(--inverse);
 }
@@ -560,9 +560,52 @@ footer {
     width: min(100%, 640px);
   }
 }
-.sheet[data-vaul-snap-points='false'],
-.shade[data-vaul-snap-points='false'] {
+.sheet[data-vaul-drawer],
+.shade[data-vaul-overlay] {
   animation-duration: var(--ms) !important;
+  animation-timing-function: var(--curve) !important;
+  transition-duration: var(--ms);
+  transition-timing-function: var(--curve);
+}
+.curve-editor svg {
+  display: block;
+  width: 100%;
+  height: 146px;
+  margin: 8px 0;
+  background: var(--surface);
+  border-radius: 9px;
+  overflow: visible;
+}
+.coordinates {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 7px;
+}
+.coordinates label {
+  font: 12px var(--mono, monospace);
+  color: var(--muted);
+}
+.coordinates input {
+  display: block;
+  width: 100%;
+  appearance: textfield;
+  margin-top: 4px;
+  font: 14px/1.5 monospace;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 2px;
+  text-align: center;
+}
+.coordinates input::-webkit-inner-spin-button {
+  appearance: none;
+}
+@media (max-width: 730px) {
+  .coordinates input {
+    font-size: 16px;
+  }
 }
 .grip {
   padding: 18px 0;

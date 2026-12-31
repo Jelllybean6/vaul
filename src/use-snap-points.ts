@@ -1,6 +1,7 @@
 import React from 'react';
+import { useDrawerMotion } from './motion-context';
 import { set, isVertical } from './helpers';
-import { TRANSITIONS, VELOCITY_THRESHOLD } from './constants';
+import { VELOCITY_THRESHOLD } from './constants';
 import { useControllableState } from './use-controllable-state';
 import { DrawerDirection } from './types';
 
@@ -27,6 +28,7 @@ export function useSnapPoints({
   container?: HTMLElement | null | undefined;
   snapToSequentialPoint?: boolean;
 }) {
+  const { timing } = useDrawerMotion();
   const [activeSnapPoint, setActiveSnapPoint] = useControllableState<string | number | null>({
     prop: activeSnapPointProp,
     defaultProp: snapPoints?.[0],
@@ -119,7 +121,7 @@ export function useSnapPoints({
       onSnapPointChange(newSnapPointIndex);
 
       set(drawerRef.current, {
-        transition: `transform ${TRANSITIONS.DURATION}s cubic-bezier(${TRANSITIONS.EASE.join(',')})`,
+        transition: `transform ${timing}`,
         transform: isVertical(direction) ? `translate3d(0, ${dimension}px, 0)` : `translate3d(${dimension}px, 0, 0)`,
       });
 
@@ -131,19 +133,19 @@ export function useSnapPoints({
         newSnapPointIndex < fadeFromIndex
       ) {
         set(overlayRef.current, {
-          transition: `opacity ${TRANSITIONS.DURATION}s cubic-bezier(${TRANSITIONS.EASE.join(',')})`,
+          transition: `opacity ${timing}`,
           opacity: '0',
         });
       } else {
         set(overlayRef.current, {
-          transition: `opacity ${TRANSITIONS.DURATION}s cubic-bezier(${TRANSITIONS.EASE.join(',')})`,
+          transition: `opacity ${timing}`,
           opacity: '1',
         });
       }
 
       setActiveSnapPoint(snapPoints?.[Math.max(newSnapPointIndex, 0)]);
     },
-    [drawerRef.current, snapPoints, snapPointsOffset, fadeFromIndex, overlayRef, setActiveSnapPoint],
+    [drawerRef.current, snapPoints, snapPointsOffset, fadeFromIndex, overlayRef, setActiveSnapPoint, timing],
   );
 
   React.useEffect(() => {
@@ -179,7 +181,7 @@ export function useSnapPoints({
 
     if (isOverlaySnapPoint) {
       set(overlayRef.current, {
-        transition: `opacity ${TRANSITIONS.DURATION}s cubic-bezier(${TRANSITIONS.EASE.join(',')})`,
+        transition: `opacity ${timing}`,
       });
     }
 
