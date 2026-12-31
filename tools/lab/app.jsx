@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { Drawer as D } from '../../src/index';
 import { createTrace, Probe, Monitor, Readout, download } from './diagnostics';
 import './lab.css';
+import { MotionContext } from '../../src/motion-context';
+import { TRANSITIONS } from '../../src/constants';
+import { CurveEditor } from './motion';
 import { PositionPage } from './position';
 import { ViewportPolicy } from '../../src/viewport-policy';
 import { Comparison, NativeRestore, useComparison } from './keyboard';
@@ -55,7 +58,8 @@ const defaults = {
   reposition: true,
   fixed: false,
   timeout: 100,
-  duration: 500,
+  duration: TRANSITIONS.DURATION * 1000,
+  curve: TRANSITIONS.EASE,
   readout: false,
 };
 const repo = 'https://github.com/Jelllybean6/vaul';
@@ -111,8 +115,7 @@ const tips = {
     'Slowly pull down past this share of the drawer height to close. A fast flick can close it sooner.',
   'Overlay opacity': 'At 0–10% a light shadow separates the drawer. Even at 0% the backdrop blocks taps.',
   'Scroll guard': 'After scrolling to the top, wait this long before a downward pull can move the drawer.',
-  'CSS duration':
-    'Time for the opening and closing animation. Drag physics and the internal 500 ms guard stay unchanged.',
+  Duration: 'Opening, closing and settling. Direct dragging still follows your finger.',
   dismissible: 'Allow a swipe, outside tap or Escape to close. When off, use the close button or Done.',
   handleOnly: 'Start a drag only on the small grip at the top. The rest of the sheet stays available for scrolling.',
   fixed: 'Try to keep the top edge still by reducing height. The input takes priority if space runs out.',
@@ -205,21 +208,11 @@ function Controls({ mode, c, set }) {
           </select>
         </label>
       </div>
-      {mode === 'scroll' ? (
+      {mode === 'scroll' && (
         <Range name="Scroll guard" min={0} max={500} step={25} unit=" ms" value={c.timeout} change={bind('timeout')} />
-      ) : (
-        mode !== 'snap' && (
-          <Range
-            name="CSS duration"
-            min={200}
-            max={500}
-            step={25}
-            unit=" ms"
-            value={c.duration}
-            change={bind('duration')}
-          />
-        )
       )}
+      <Range name="Duration" min={50} max={1000} step={5} unit=" ms" value={c.duration} change={bind('duration')} />
+      <CurveEditor curve={c.curve} change={bind('curve')} />
       <div className="switches">
         {toggle('dismissible', 'Dismissible')}
         {toggle('handleOnly', 'Handle only')}
@@ -229,10 +222,12 @@ function Controls({ mode, c, set }) {
     </aside>
   );
 }
-function LabRoot({ policy, ...props }) {
+function LabRoot({ policy, motion, ...props }) {
   return (
     <ViewportPolicy.Provider value={policy}>
-      <D.Root {...props} />
+      <MotionContext.Provider value={motion}>
+        <D.Root {...props} />
+      </MotionContext.Provider>
     </ViewportPolicy.Provider>
   );
 }
@@ -249,7 +244,8 @@ function Workspace({ mode, position = false }) {
   const [expanded, expand] = useState(false);
   const [label, title, description] = scenarios[mode];
   const snap = mode === 'snap';
-  const style = { '--ms': c.duration + 'ms' };
+  const motion = { duration: c.duration, easing: 'cubic-bezier(' + c.curve.join(', ') + ')' };
+  const style = { '--ms': motion.duration + 'ms', '--curve': motion.easing };
   function change(next) {
     if (next) {
       trace.begin(c);
@@ -265,6 +261,7 @@ function Workspace({ mode, position = false }) {
   const drawer = (
     <LabRoot
       policy={policy}
+      motion={motion}
       noBodyStyles={c.strategy !== 'Body Lock'}
       open={open}
       onOpenChange={change}

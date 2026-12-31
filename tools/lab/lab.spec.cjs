@@ -64,6 +64,47 @@ test('bottom sheet width, low opacity edge and reset', async ({ page }) => {
     await expect(width).toHaveValue('640px');
   }
 });
+test('duration and custom curve control entry, exit, overlay and reset', async ({ page }) => {
+  await page.goto('/');
+  await controls(page);
+  const duration = page.getByRole('slider', { name: 'Duration' });
+  const curve = page.getByRole('combobox', { name: 'Curve' });
+  await expect(duration).toHaveValue('500');
+  await duration.press('End');
+  await curve.selectOption('Sheet-like');
+  const x1 = page.getByRole('spinbutton', { name: 'x1' });
+  await x1.fill('0.35');
+  await x1.press('Enter');
+  await expect(curve).toHaveValue('Custom');
+  await x1.fill('2');
+  await x1.press('Enter');
+  await expect(x1).toHaveValue('0.35');
+  await launch(page);
+  const sheet = page.locator('.sheet');
+  for (const el of [sheet, page.locator('.shade')]) {
+    await expect(el).toHaveCSS('animation-duration', '1s');
+    await expect(el).toHaveCSS('animation-timing-function', 'cubic-bezier(0.35, 0.9, 0.24, 1)');
+  }
+  await page.getByLabel('Close drawer').click();
+  await expect(sheet).toHaveAttribute('data-state', 'closed');
+  await expect(sheet).toHaveCSS('animation-duration', '1s');
+  await expect(sheet).toHaveCount(0);
+  await page.getByText('Reset').click();
+  await expect(duration).toHaveValue('500');
+  await expect(curve).toHaveValue('Vaul classic');
+});
+
+test('snap transition follows the selected motion', async ({ page }) => {
+  await page.goto('/#snap');
+  await controls(page);
+  await page.getByRole('slider', { name: 'Duration' }).press('ArrowLeft');
+  await page.getByRole('combobox', { name: 'Curve' }).selectOption('Soft settle');
+  await launch(page);
+  await page.getByRole('button', { name: '93%' }).click();
+  await expect(page.locator('.sheet')).toHaveCSS('transition-duration', '0.495s');
+  await expect(page.locator('.sheet')).toHaveCSS('transition-timing-function', 'cubic-bezier(0.22, 0.68, 0.28, 1.08)');
+});
+
 test('snap state and dimming', async ({ page }) => {
   await page.goto('/#snap');
   await controls(page);
