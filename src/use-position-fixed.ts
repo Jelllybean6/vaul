@@ -68,7 +68,7 @@ export function usePositionFixed({
         300,
       );
     }
-  }, [isOpen]);
+  }, [isOpen, noBodyStyles]);
 
   const restorePositionSetting = React.useCallback(() => {
     // All browsers on iOS will return true here.
@@ -93,7 +93,7 @@ export function usePositionFixed({
 
       previousBodyPosition = null;
     }
-  }, [activeUrl]);
+  }, [activeUrl, noBodyStyles, preventScrollRestoration]);
 
   React.useEffect(() => {
     function onScroll() {
