@@ -30,10 +30,10 @@ export function PositionPage({ trace, settings, set, trigger }) {
             Export report
           </button>
         </div>
-        <p>Repeat without moving the page. After dismissal, check that Delta returns to 0 px.</p>
+        <p>Watch the ruler as the keyboard disappears. Check for a jump, even if Delta ends at 0 px.</p>
         <div className="position-options">
           <div role="group" aria-label="Keyboard strategy">
-            {['Native', 'Restore'].map((strategy) => (
+            {['Native', 'Restore', 'Body Lock'].map((strategy) => (
               <button
                 key={strategy}
                 aria-pressed={settings.strategy === strategy}

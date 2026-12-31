@@ -15,7 +15,7 @@ export function createTrace(position = false) {
     position,
     restored(beforeY, afterY) {
       measurement?.restored(beforeY, afterY);
-      trace.log('Native position restored', { scrollY: Math.round(afterY) });
+      trace.log('Native position restored', { scrollY: Math.round(afterY), backgroundY: Math.round(afterY) });
     },
     read: () => data,
     subscribe(fn) {
@@ -128,6 +128,9 @@ export function Probe({ trace }) {
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('pageshow', returned);
     sample('Viewport sampled');
+    // Body fixation may change geometry without a window scroll event.
+    const observer = trace.position ? new MutationObserver(viewport) : null;
+    observer?.observe(document.body, { attributes: true, attributeFilter: ['style'] });
     window.addEventListener('resize', viewport);
     window.addEventListener('scroll', viewport);
     view?.addEventListener('resize', viewport);
@@ -136,6 +139,7 @@ export function Probe({ trace }) {
     document.addEventListener('focusout', focus);
     return () => {
       cancelAnimationFrame(frame);
+      observer?.disconnect();
       window.removeEventListener('resize', viewport);
       window.removeEventListener('scroll', viewport);
       view?.removeEventListener('resize', viewport);
@@ -153,7 +157,7 @@ export function Probe({ trace }) {
 export function download(trace, scenario, settings) {
   const { run, events, state, previous, attempt, measurement } = trace.read();
   const report = {
-    schema: trace.position ? 3 : 2,
+    schema: trace.position ? 4 : 2,
     measurement,
     attempt,
     previous,
@@ -185,13 +189,13 @@ export function Monitor({ trace, inside = false }) {
   const { state, events, attempt, measurement } = useSyncExternalStore(trace.subscribe, trace.read);
   const [log, show] = useState(false);
   const [collapsed, collapse] = useState(false);
-  const start = measurement?.initial.scrollY;
+  const start = measurement?.initial.backgroundY;
   const fields = trace.position
     ? [
         ['Initial Y', start],
-        ['Current Y', state.scrollY],
-        ['Delta', start == null ? null : state.scrollY - start],
-        ['Max scroll', state.maximumScroll],
+        ['Current Y', state.backgroundY],
+        ['Delta', start == null ? null : state.backgroundY - start],
+        ...(inside ? [['Body fixed', state.bodyFixed]] : [['Max scroll', state.maximumScroll]]),
         ['Cycles (est.)', measurement?.cycles.length ?? 0],
         ['Residual', measurement?.cycles.at(-1)?.residual],
       ]
