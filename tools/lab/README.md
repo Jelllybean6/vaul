@@ -26,7 +26,7 @@ Open [localhost:4188](http://127.0.0.1:4188). Restart after source changes. The 
 
 ## Keyboard comparison
 
-For the separate Native position fixture open [the local position test](http://127.0.0.1:4188/#position) directly in a new tab. See the [device protocol, evidence and schema 3 notes](../../docs/qa/native-position.md). The ordinary scenarios below keep schema 2.
+For the separate Native position fixture open [the local position test](http://127.0.0.1:4188/#position) directly in a new tab. See the [Body Lock protocol and schema 4 notes](../../docs/qa/body-lock.md) and [prior measurements](../../docs/qa/native-position.md). The ordinary scenarios below keep schema 2.
 
 Close the drawer before changing strategy. Keep the default 500 ms and other settings constant. Compare Restore and Native once at the top and once after scrolling. Use the same input, Done and close sequence. Export before leaving Keyboard or exceeding ten opens. Repeat after switching apps. Record any white gap, toolbar change, lost focus or displaced page even if the log looks normal.
 
@@ -38,6 +38,7 @@ Close the drawer before changing strategy. Keep the default 500 ms and other set
 | A+B | Apply both independently. Outside iOS this is A. |
 | Native | Equivalent to the previous Reposition inputs switch being off. This also bypasses Vaul's own scroll lock. Radix and the modal remain active. |
 | Restore | Same native positioning, plus an opt-in iOS position restore after keyboard recovery. No package default change. |
+| Body Lock | Native positioning with Vaul's existing Safari body fixation enabled instead of Restore. Default for the position fixture only. |
 
 The export records the strategy per attempt, drawer and field bounds, computed bottom, root height, visual page position and scale. Correction events distinguish requests, deferrals and restores. Browser samples cannot capture every composited frame. A missing event is not proof that the page stayed still.
 

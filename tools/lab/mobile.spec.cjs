@@ -273,6 +273,57 @@ test('handle tap respects non-dismissible mode', async ({ page }) => {
 });
 
 // These tests simulate the viewport signal only, not the OS keyboard.
+test('Body Lock holds the ruler at a nonzero origin without Restore, then releases it', async ({ page }) => {
+  await ios(page, 'safari');
+  await page.goto('/#position');
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  await expect(button('Body Lock')).toHaveAttribute('aria-pressed', 'true');
+  await button('Middle').tap();
+  const height = await page.evaluate(() => innerHeight);
+  const start = Math.round(height * 2.5);
+  const ruler = () => page.locator('.ruler').evaluate((el) => Math.round(-el.getBoundingClientRect().top));
+  await expect.poll(ruler).toBe(start);
+  await ready(page);
+  await expect(page.locator('body')).toHaveCSS('position', 'fixed');
+  await expect(page.locator('.inside dd').nth(3)).toHaveText('true');
+  expect(await ruler()).toBe(start);
+  const field = page.locator('[data-lab-input]');
+  for (let i = 1; i <= 3; i++) {
+    await field.tap();
+    await viewportSample(page, height, 384, 261);
+    await expect(page.locator('.inside dd').nth(4)).toHaveText(String(i));
+    await field.blur();
+    await viewportSample(page, height, height);
+    await expect(page.locator('.inside dd').nth(5)).toHaveText('0');
+    expect(await ruler()).toBe(start);
+  }
+  await page.getByLabel('Close drawer').tap();
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  await expect(page.locator('body')).toHaveCSS('position', 'relative');
+  await expect.poll(ruler).toBe(start);
+  const downloading = page.waitForEvent('download');
+  await button('Export report').tap();
+  const data = JSON.parse(await fs.readFile(await (await downloading).path(), 'utf8'));
+  expect(data.schema).toBe(4);
+  expect(data.events.some((e) => e.name === 'Native position restored')).toBe(false);
+  expect(data.measurement.cycles).toHaveLength(3);
+  for (const cycle of data.measurement.cycles)
+    expect(cycle).toMatchObject({ startY: start, bodyFixed: true, residual: 0 });
+});
+
+test('switching Restore to Body Lock on a mounted drawer unlocks after close', async ({ page }) => {
+  await ios(page, 'safari');
+  await page.goto('/#keyboard');
+  for (const mode of ['Restore', 'Body Lock', 'Native']) {
+    await page.getByRole('button', { name: mode, exact: true }).tap();
+    await ready(page);
+    await expect(page.locator('body')).toHaveCSS('position', mode === 'Body Lock' ? 'fixed' : 'relative');
+    await page.getByLabel('Close drawer').tap();
+    await expect(page.locator('.sheet')).toHaveCount(0);
+    await expect(page.locator('body')).toHaveCSS('position', 'relative', { timeout: 1000 });
+  }
+});
+
 for (const [height, drift] of [
   [714, 261],
   [754, 301],
@@ -282,6 +333,7 @@ for (const [height, drift] of [
     await page.setViewportSize({ width: 402, height });
     await page.goto('/#position');
     const button = (name) => page.getByRole('button', { name, exact: true });
+    await button('Restore').tap();
     await expect(button('Restore')).toHaveAttribute('aria-pressed', 'true');
     await button('Middle').tap();
     const origin = height * 2.5;
@@ -328,6 +380,7 @@ test('Restore cancels stale work on zoom, navigation or a new interaction after 
   await ios(page, 'safari');
   for (const reason of ['zoom', 'navigation', 'interaction']) {
     await page.goto('/?case=' + reason + '#position');
+    await page.getByRole('button', { name: 'Restore', exact: true }).tap();
     const height = await page.evaluate(() => innerHeight);
     await ready(page);
     const field = page.locator('[data-lab-input]');

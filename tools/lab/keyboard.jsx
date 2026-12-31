@@ -14,6 +14,7 @@ const descriptions = {
   'A+B': 'Combine the viewport check with deferred iOS scroll correction.',
   Native: 'Turn off Vaul input repositioning and its scroll lock.',
   Restore: 'Native input positioning. On iOS, return the page to its starting position after each keyboard dismissal.',
+  'Body Lock': 'Native input positioning with Vaul’s existing Safari body fixation. No per-cycle restore.',
 };
 
 export function Comparison({ strategy, select }) {

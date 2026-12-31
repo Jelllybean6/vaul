@@ -238,7 +238,9 @@ function LabRoot({ policy, ...props }) {
 }
 function Workspace({ mode, position = false }) {
   const [c, set] = useState(() =>
-    position ? { ...initialSettings(mode), lengthMode: 'Long', opacity: 5 } : initialSettings(mode),
+    position
+      ? { ...initialSettings(mode), strategy: 'Body Lock', lengthMode: 'Long', opacity: 5 }
+      : initialSettings(mode),
   );
   const [trace] = useState(() => createTrace(position));
   const [open, show] = useState(false);
@@ -263,7 +265,7 @@ function Workspace({ mode, position = false }) {
   const drawer = (
     <LabRoot
       policy={policy}
-      noBodyStyles
+      noBodyStyles={c.strategy !== 'Body Lock'}
       open={open}
       onOpenChange={change}
       closeThreshold={c.threshold / 100}
@@ -380,7 +382,9 @@ function Workspace({ mode, position = false }) {
       {mode === 'keyboard' && (
         <Comparison
           strategy={c.strategy}
-          select={(strategy) => set({ ...c, strategy, reposition: !['Native', 'Restore'].includes(strategy) })}
+          select={(strategy) =>
+            set({ ...c, strategy, reposition: !['Native', 'Restore', 'Body Lock'].includes(strategy) })
+          }
         />
       )}
       <div className="grid">
